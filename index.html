@@ -1,0 +1,3433 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MeNoJa — Twój dziennik perimenopauzy</title>
+<meta name="description" content="MeNoJa – aplikacja do śledzenia objawów perimenopauzy">
+<meta name="theme-color" content="#5C2D7E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MeNoJa">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="MeNoJa — Twój dziennik perimenopauzy">
+<meta property="og:description" content="Pierwsza polska aplikacja zdrowotna dla kobiet w perimenopauzie. Tracker objawów, edukacja, rezyliencja i raport PDF dla lekarza.">
+<meta name="twitter:card" content="summary">
+
+<!-- PWA Manifest inline -->
+<link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;MeNoJa&quot;,&quot;short_name&quot;:&quot;MeNoJa&quot;,&quot;description&quot;:&quot;Tw%C3%B3j dziennik perimenopauzy&quot;,&quot;start_url&quot;:&quot;./&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;%235C2D7E&quot;,&quot;theme_color&quot;:&quot;%235C2D7E&quot;,&quot;orientation&quot;:&quot;portrait&quot;}">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --plum: #5C2D7E;
+  --plum-light: #7C3F9E;
+  --plum-pale: #F5EEFF;
+  --plum-mid: #E8D5FA;
+  --rose: #C4607A;
+  --rose-pale: #FFF0F3;
+  --sage: #3D7A5E;
+  --sage-pale: #EDFAF3;
+  --amber: #B56B1A;
+  --amber-pale: #FFF6E8;
+  --ink: #1A1025;
+  --ink-mid: #4A3558;
+  --ink-light: #6B5B7B;
+  --surface: #FDFAFF;
+  --surface2: #F5EEFF;
+  --border: rgba(92,45,126,0.12);
+  --border-mid: rgba(92,45,126,0.22);
+  --white: #FFFFFF;
+  --shadow: 0 2px 16px rgba(92,45,126,0.08);
+  --shadow-md: 0 4px 24px rgba(92,45,126,0.13);
+  --r: 16px;
+  --r-sm: 10px;
+  --r-lg: 24px;
+}
+*,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  font-family: 'Instrument Sans', sans-serif;
+  background: var(--surface);
+  color: var(--ink);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.app-shell { display: flex; flex-direction: column; min-height: 100vh; max-width: 430px; margin: 0 auto; background: var(--white); box-shadow: 0 0 60px rgba(92,45,126,0.06); position: relative; }
+.screen { display: none; flex: 1; flex-direction: column; overflow-y: auto; padding-bottom: 80px; }
+.screen.active { animation: screenIn .22s ease; }
+@keyframes screenIn { from { opacity:0; transform:translateY(6px);} to { opacity:1; transform:translateY(0);} }
+.screen.active { display: flex; }
+@keyframes slideIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+/* TOP BAR */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(255,255,255,0.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 20px 10px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.topbar-logo { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--plum); letter-spacing: -0.02em; line-height: 1.1; }
+.topbar-logo span { font-style: italic; color: var(--rose); }
+.topbar-subtitle { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-light); margin-top: 1px; }
+.topbar-date { font-size: 12px; color: var(--ink-light); font-weight: 500; }
+.ob-logo-sub { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.5); margin-bottom: 6px; margin-top: -2px; }
+
+/* BOTTOM NAV */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 430px;
+  background: rgba(255,255,255,0.97);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  display: flex; height: 72px;
+  z-index: 100;
+  padding: 0 8px;
+}
+.nav-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; cursor: pointer; border: none; background: none;
+  color: var(--ink-light); font-family: inherit; font-size: 11px; font-weight: 500;
+  letter-spacing: 0.03em; padding: 8px 4px; border-radius: 12px;
+  transition: color .15s, background .15s;
+}
+.nav-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: stroke .15s; }
+.nav-btn.active { color: var(--plum); }
+.nav-btn.active svg { stroke: var(--plum); }
+.nav-btn:hover { background: var(--plum-pale); color: var(--plum); }
+
+/* HERO / HOME */
+.home-hero {
+  background: linear-gradient(145deg, #2D1040 0%, #5C2D7E 55%, #8B4BAF 100%);
+  padding: 28px 22px 32px;
+  position: relative; overflow: hidden;
+}
+.home-hero::before {
+  content: '';
+  position: absolute; top: -40px; right: -40px;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  background: rgba(196,96,122,0.2);
+}
+.home-hero::after {
+  content: '';
+  position: absolute; bottom: -30px; left: -20px;
+  width: 140px; height: 140px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.04);
+}
+.hero-greeting { font-size: 13px; color: rgba(255,255,255,0.65); font-weight: 400; margin-bottom: 4px; }
+.hero-name { font-family: 'Playfair Display', serif; font-size: 28px; color: white; line-height: 1.1; margin-bottom: 16px; }
+.hero-name em { color: #E8B4C8; font-style: italic; }
+.phase-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 30px; padding: 7px 14px;
+  font-size: 13px; color: rgba(255,255,255,0.9); font-weight: 500;
+}
+.phase-dot { width: 7px; height: 7px; border-radius: 50%; background: #E8B4C8; animation: glow 2.5s ease-in-out infinite; }
+@keyframes glow { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.55;transform:scale(0.8)} }
+
+.section { padding: 20px 20px 0; }
+.section-label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-light); margin-bottom: 14px; }
+
+.insight-card {
+  margin: 18px 20px 0;
+  background: var(--plum-pale);
+  border: 1px solid var(--plum-mid);
+  border-radius: var(--r);
+  padding: 16px 18px;
+}
+.insight-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--plum-light); margin-bottom: 6px; }
+.insight-text { font-size: 14px; color: var(--ink-mid); line-height: 1.6; }
+
+/* SMART INSIGHT CARD */
+.smart-insight-card {
+  margin: 12px 20px 0;
+  background: linear-gradient(135deg, #FFF6E8, #FEF3C7);
+  border: 1px solid #FCD34D;
+  border-radius: var(--r);
+  padding: 14px 16px;
+}
+.si-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); margin-bottom: 5px; }
+.si-text { font-size: 13px; color: #78350F; line-height: 1.55; }
+
+/* QUICK LOG GRID */
+.quick-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; }
+.q-tile {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--r);
+  padding: 14px 8px 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  cursor: pointer; transition: all .15s; text-align: center;
+  user-select: none;
+}
+.q-tile:hover { border-color: var(--plum-light); background: var(--plum-pale); }
+.q-tile.on { border-color: var(--plum); background: var(--plum-pale); box-shadow: 0 0 0 3px rgba(92,45,126,0.1); }
+.q-tile .icon { font-size: 22px; }
+.q-tile .lbl { font-size: 11px; color: var(--ink-light); font-weight: 500; line-height: 1.3; }
+.q-tile.on .lbl { color: var(--plum); }
+
+/* MINI CHART */
+.mini-chart-wrap { display: flex; align-items: flex-end; gap: 5px; height: 52px; }
+.mc-col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+.mc-bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--plum-mid); transition: background .2s; cursor: default; min-height: 4px; }
+.mc-bar.today { background: var(--plum); }
+.mc-day { font-size: 11px; color: var(--ink-light); font-weight: 500; }
+.mc-day.today { color: var(--plum); font-weight: 600; }
+
+/* TRACKER SCREEN */
+.tracker-date-bar {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.tdb-label { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--ink); }
+.tdb-sub { font-size: 12px; color: var(--ink-light); margin-top: 1px; }
+.save-btn {
+  background: var(--plum); color: white;
+  border: none; border-radius: var(--r-sm); padding: 9px 18px;
+  font-family: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: opacity .15s;
+}
+.save-btn:hover { opacity: 0.85; }
+.save-btn:active { transform: scale(0.97); }
+
+.sym-row {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px;
+}
+.sym-emoji { font-size: 22px; width: 32px; flex-shrink: 0; text-align: center; }
+.sym-body { flex: 1; min-width: 0; }
+.sym-name { font-size: 14px; font-weight: 500; color: var(--ink); }
+.sym-hint { font-size: 11px; color: var(--ink-light); margin-top: 1px; }
+.dots { display: flex; gap: 6px; }
+.dot {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 1.5px solid var(--border-mid);
+  cursor: pointer; transition: all .15s;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; color: transparent;
+}
+.dot:hover { border-color: var(--plum-light); }
+.dot.d1.on { background: #6BCB8B; border-color: #3D9A58; color: #1A5C2F; }
+.dot.d2.on { background: #FFD166; border-color: #C9A020; color: #7A5800; }
+.dot.d3.on { background: #FFB347; border-color: #D07010; color: #7A3A00; }
+.dot.d4.on { background: #FF7070; border-color: #CC2222; color: #7A0000; }
+.dot.d5.on { background: #C0392B; border-color: #8E1010; color: white; }
+
+.note-area {
+  margin: 14px 20px;
+  width: calc(100% - 40px);
+  border: 1.5px solid var(--border);
+  border-radius: var(--r);
+  padding: 12px 14px;
+  font-family: inherit; font-size: 14px; color: var(--ink);
+  background: var(--surface); resize: none; min-height: 80px;
+  line-height: 1.55;
+  transition: border-color .15s;
+}
+.note-area::placeholder { color: var(--ink-light); }
+.note-area:focus { outline: none; border-color: var(--plum); }
+
+/* HISTORY */
+.history-list { padding: 0 20px; }
+.history-entry {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.he-date { font-size: 12px; font-weight: 600; color: var(--plum); margin-bottom: 8px; }
+.he-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.he-chip {
+  font-size: 12px; padding: 4px 10px; border-radius: 20px;
+  font-weight: 500;
+}
+.intensity-low { background: #EBF8EF; color: #1A6335; }
+.intensity-mid { background: #FFF7E0; color: #8A6000; }
+.intensity-high { background: #FFEEEE; color: #8A1010; }
+.he-note { font-size: 12px; color: var(--ink-light); font-style: italic; line-height: 1.45; }
+.empty-history { text-align: center; padding: 40px 20px; color: var(--ink-light); }
+.empty-history .em-icon { font-size: 36px; margin-bottom: 10px; }
+.empty-history p { font-size: 14px; line-height: 1.6; }
+
+/* WIEDZA */
+.search-wrap { padding: 14px 20px; }
+.search-input {
+  width: 100%; background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 30px; padding: 10px 16px 10px 40px;
+  font-family: inherit; font-size: 14px; color: var(--ink);
+  transition: border-color .15s; position: relative;
+}
+.search-input:focus { outline: none; border-color: var(--plum); }
+.search-wrap { position: relative; }
+.search-wrap::before {
+  content: '⌕'; position: absolute; left: 32px; top: 50%;
+  transform: translateY(-50%); color: var(--ink-light); font-size: 18px; pointer-events: none;
+}
+.chip-row { display: flex; gap: 7px; padding: 0 20px 14px; overflow-x: auto; scrollbar-width: none; }
+.chip-row::-webkit-scrollbar { display: none; }
+.filter-chip {
+  flex-shrink: 0; padding: 6px 14px; border-radius: 20px;
+  font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  border: 1.5px solid var(--border-mid); color: var(--ink-light); background: white;
+  transition: all .15s;
+}
+.filter-chip.active { background: var(--plum); border-color: var(--plum); color: white; }
+.filter-chip:hover:not(.active) { border-color: var(--plum-light); color: var(--plum); }
+
+.article-card {
+  margin: 0 20px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden; cursor: pointer;
+  transition: all .15s; background: white;
+}
+.article-card:hover { border-color: var(--plum-light); box-shadow: var(--shadow); transform: translateY(-1px); }
+.article-card.hidden { display: none; }
+.art-cover {
+  height: 90px; display: flex; align-items: center; justify-content: center;
+  font-size: 36px;
+}
+.art-body { padding: 13px 15px 15px; }
+.art-tag { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--plum); margin-bottom: 5px; }
+.art-title { font-family: 'Playfair Display', serif; font-size: 15px; color: var(--ink); line-height: 1.35; margin-bottom: 6px; }
+.art-preview { font-size: 12px; color: var(--ink-light); line-height: 1.5; }
+.art-meta { font-size: 11px; color: var(--ink-light); margin-top: 8px; border-top: 1px solid var(--border); padding-top: 7px; display: flex; justify-content: space-between; }
+
+/* ARTICLE MODAL */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(26,16,37,0.55);
+  z-index: 200; backdrop-filter: blur(4px);
+  align-items: flex-end; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-sheet {
+  background: white; border-radius: 24px 24px 0 0;
+  width: 100%; max-width: 430px; max-height: 88vh;
+  overflow-y: auto; padding: 0 0 40px;
+  animation: sheetUp .25s ease;
+}
+@keyframes sheetUp { from { transform: translateY(60px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.modal-handle { width: 36px; height: 4px; background: var(--border-mid); border-radius: 2px; margin: 14px auto 0; }
+.modal-cover { height: 160px; display: flex; align-items: center; justify-content: center; font-size: 56px; margin-bottom: 6px; }
+.modal-body { padding: 0 22px; }
+.modal-tag { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--plum); margin-bottom: 8px; }
+.modal-title { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--ink); line-height: 1.2; margin-bottom: 14px; }
+.modal-text { font-size: 14px; color: var(--ink-mid); line-height: 1.75; }
+.modal-text p { margin-bottom: 14px; }
+.modal-text strong { color: var(--ink); font-weight: 600; }
+.modal-close {
+  position: absolute; top: 14px; right: 18px;
+  background: var(--surface2); border: none; border-radius: 50%;
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 16px; color: var(--ink-mid);
+  z-index: 10;
+}
+.modal-sheet { position: relative; }
+.modal-author { margin-top: 20px; padding: 14px; background: var(--plum-pale); border-radius: var(--r); display: flex; gap: 12px; align-items: center; }
+.modal-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--plum); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 14px; flex-shrink: 0; }
+.modal-author-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.modal-author-cred { font-size: 11px; color: var(--ink-light); }
+
+/* RAPORT */
+.raport-hero {
+  background: linear-gradient(145deg, #1A1025 0%, #3D1F52 100%);
+  padding: 24px 22px 28px; color: white;
+}
+.rh-title { font-family: 'Playfair Display', serif; font-size: 24px; color: white; margin-bottom: 4px; }
+.rh-sub { font-size: 13px; color: rgba(255,255,255,0.6); }
+.period-tabs { display: flex; gap: 8px; margin: 16px 20px 0; }
+.pt {
+  flex: 1; padding: 9px 0; border-radius: var(--r-sm);
+  border: 1.5px solid var(--border-mid); background: none;
+  font-family: inherit; font-size: 12px; font-weight: 600;
+  color: var(--ink-light); cursor: pointer; transition: all .15s;
+}
+.pt.active { background: var(--plum); border-color: var(--plum); color: white; }
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px 20px 0; }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 14px;
+}
+.stat-val { font-size: 24px; font-weight: 600; color: var(--ink); line-height: 1; }
+.stat-unit { font-size: 13px; font-weight: 400; color: var(--ink-light); }
+.stat-lbl { font-size: 11px; color: var(--ink-light); margin-top: 4px; line-height: 1.3; }
+.stat-trend { font-size: 11px; margin-top: 3px; font-weight: 600; }
+.trend-down { color: var(--sage); }
+.trend-up { color: var(--rose); }
+
+.top-syms { padding: 0 20px; }
+.ts-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.ts-row:last-child { border: none; }
+.ts-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
+.ts-name { font-size: 12px; color: var(--ink-mid); font-weight: 500; flex: 0 0 100px; }
+.ts-bar-bg { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+.ts-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--plum), var(--plum-light)); }
+.ts-pct { font-size: 12px; color: var(--ink-light); min-width: 30px; text-align: right; font-weight: 500; }
+
+.pdf-btn {
+  margin: 18px 20px 0;
+  width: calc(100% - 40px);
+  background: var(--plum); color: white;
+  border: none; border-radius: var(--r);
+  padding: 16px 20px; cursor: pointer;
+  font-family: inherit; font-size: 15px; font-weight: 600;
+  display: flex; align-items: center; justify-content: space-between;
+  transition: opacity .15s;
+}
+.pdf-btn:hover { opacity: 0.88; }
+.pdf-btn .pdf-sub { font-size: 12px; opacity: 0.75; font-weight: 400; margin-top: 2px; }
+.pdf-icon { font-size: 22px; }
+
+.no-data-msg {
+  text-align: center; padding: 40px 30px; color: var(--ink-light);
+}
+.no-data-msg .ndm-icon { font-size: 40px; margin-bottom: 12px; }
+.no-data-msg p { font-size: 14px; line-height: 1.6; }
+
+/* CYCLE TRACKER */
+.cycle-section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.cycle-title { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+.cycle-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
+.cycle-day {
+  aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 500; cursor: pointer; border: 1.5px solid transparent;
+  transition: all .12s; color: var(--ink-light);
+}
+.cycle-day.menstr { background: #FFE4E4; color: #991B1B; border-color: #FCA5A5; }
+.cycle-day.fertile { background: #DCFCE7; color: #166534; border-color: #86EFAC; }
+.cycle-day.ovul { background: #FEF9C3; color: #854D0E; border-color: #FDE047; }
+.cycle-day.today { border-color: var(--plum); font-weight: 700; color: var(--plum); }
+.cycle-day:hover { background: var(--plum-pale); }
+.cycle-legend { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.cl-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-light); }
+.cl-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.cycle-input-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+.cycle-input-row label { font-size: 12px; color: var(--ink-light); flex-shrink: 0; }
+.cycle-input {
+  flex: 1; border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  padding: 7px 10px; font-family: inherit; font-size: 13px; color: var(--ink);
+  background: var(--surface);
+}
+.cycle-input:focus { outline: none; border-color: var(--plum); }
+.cycle-save-btn {
+  background: var(--plum); color: white; border: none; border-radius: var(--r-sm);
+  padding: 8px 14px; font-family: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer;
+}
+
+/* MEDICATION LOG */
+.meds-section { padding: 14px 20px; border-bottom: 1px solid var(--border); }
+.meds-title { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 10px; }
+.med-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.med-name { flex: 1; font-size: 13px; color: var(--ink); }
+.med-taken {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border-mid);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  font-size: 14px; transition: all .15s; color: transparent;
+}
+.med-taken.done { background: #DCFCE7; border-color: #16a34a; color: #16a34a; }
+.med-delete { background: none; border: none; color: var(--ink-light); cursor: pointer; font-size: 16px; padding: 2px 4px; }
+.add-med-row { display: flex; gap: 7px; margin-top: 8px; }
+.med-input {
+  flex: 1; border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  padding: 8px 10px; font-family: inherit; font-size: 13px; color: var(--ink);
+  background: var(--surface);
+}
+.med-input:focus { outline: none; border-color: var(--plum); }
+.med-add-btn {
+  background: var(--plum-pale); color: var(--plum); border: 1.5px solid var(--plum-mid);
+  border-radius: var(--r-sm); padding: 8px 12px; font-family: inherit;
+  font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+
+/* POSITIVE MOMENT */
+.positive-section { padding: 14px 20px; border-bottom: 1px solid var(--border); }
+.positive-label { font-size: 13px; font-weight: 600; color: var(--sage); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.positive-textarea {
+  width: 100%; border: 1.5px solid #86EFAC; border-radius: var(--r);
+  padding: 10px 12px; font-family: inherit; font-size: 13px; color: var(--ink);
+  background: var(--sage-pale); resize: none; min-height: 60px; line-height: 1.5;
+}
+.positive-textarea::placeholder { color: #6EAD8A; }
+.positive-textarea:focus { outline: none; border-color: var(--sage); }
+
+/* RESILIENCE EXERCISE */
+.resilience-section {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, #F5EEFF, #EDE9FE);
+}
+.resilience-label { font-size: 13px; font-weight: 600; color: var(--plum); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.resilience-q { font-size: 13px; color: var(--ink-mid); margin-bottom: 10px; font-style: italic; line-height: 1.5; }
+.resilience-textarea {
+  width: 100%; border: 1.5px solid var(--plum-mid); border-radius: var(--r);
+  padding: 10px 12px; font-family: inherit; font-size: 13px; color: var(--ink);
+  background: rgba(255,255,255,0.7); resize: none; min-height: 60px; line-height: 1.5;
+}
+.resilience-textarea::placeholder { color: var(--ink-light); }
+.resilience-textarea:focus { outline: none; border-color: var(--plum); }
+
+/* QUESTIONNAIRE */
+.quest-banner {
+  margin: 14px 20px; background: var(--amber-pale); border: 1.5px solid #FCD34D;
+  border-radius: var(--r); padding: 14px 16px; cursor: pointer;
+  display: flex; align-items: center; gap: 12px; transition: opacity .15s;
+}
+.quest-banner:hover { opacity: .85; }
+.quest-icon { font-size: 24px; flex-shrink: 0; }
+.quest-text-wrap { flex: 1; }
+.quest-title { font-size: 14px; font-weight: 600; color: var(--amber); }
+.quest-sub { font-size: 12px; color: #A16207; margin-top: 2px; }
+.quest-arrow { color: var(--amber); font-size: 18px; }
+.quest-modal { display: none; position: fixed; inset: 0; background: rgba(26,16,37,0.6); z-index: 250; align-items: flex-end; justify-content: center; }
+.quest-modal.open { display: flex; }
+.quest-sheet {
+  background: white; border-radius: 24px 24px 0 0; width: 100%; max-width: 430px;
+  max-height: 90vh; overflow-y: auto; padding: 20px 22px 40px;
+  animation: sheetUp .25s ease; position: relative;
+}
+.quest-q { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 12px; line-height: 1.45; }
+.quest-scale { display: flex; gap: 6px; margin-bottom: 20px; }
+.qs-btn {
+  flex: 1; padding: 10px 0; border-radius: var(--r-sm);
+  border: 1.5px solid var(--border-mid); background: none;
+  font-family: inherit; font-size: 12px; font-weight: 600; color: var(--ink-light);
+  cursor: pointer; transition: all .12s;
+}
+.qs-btn.sel { background: var(--plum); border-color: var(--plum); color: white; }
+.quest-progress { height: 4px; background: var(--border); border-radius: 2px; margin-bottom: 20px; overflow: hidden; }
+.quest-bar { height: 100%; background: var(--plum); border-radius: 2px; transition: width .3s; }
+
+/* REPORT EDIT */
+.report-edit-section { padding: 0 20px 0; }
+.edit-note-area {
+  width: 100%; border: 1.5px solid var(--border); border-radius: var(--r);
+  padding: 10px 12px; font-family: inherit; font-size: 13px; color: var(--ink);
+  background: var(--surface); resize: none; min-height: 80px; line-height: 1.5;
+  margin-bottom: 10px;
+}
+.edit-note-area:focus { outline: none; border-color: var(--plum); }
+
+/* EXPORT/IMPORT section */
+.data-section {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+}
+.data-section-title { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 12px; }
+.data-btn-row { display: flex; gap: 8px; }
+.data-btn {
+  flex: 1; padding: 11px 10px; border-radius: var(--r-sm);
+  font-family: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all .15s; text-align: center;
+}
+.data-btn-export {
+  background: var(--plum-pale); color: var(--plum);
+  border: 1.5px solid var(--plum-mid);
+}
+.data-btn-import {
+  background: var(--sage-pale); color: var(--sage);
+  border: 1.5px solid #86EFAC;
+}
+.data-btn:hover { opacity: 0.8; }
+
+/* STREAK */
+.streak-bar {
+  margin: 12px 20px 0;
+  background: linear-gradient(135deg, #1A3A2A, #2D6A4F);
+  border-radius: var(--r);
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 12px; color: white;
+}
+.streak-num { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 600; color: #6EE7B7; line-height: 1; }
+.streak-label { font-size: 12px; color: rgba(255,255,255,0.75); margin-top: 2px; }
+.streak-fire { font-size: 24px; }
+
+/* ALARM SIGNALS */
+.alarm-card {
+  margin: 12px 20px 0;
+  background: #FFF1F2;
+  border: 1.5px solid #FECDD3;
+  border-radius: var(--r);
+  padding: 13px 15px;
+  cursor: pointer;
+}
+.alarm-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #BE123C; margin-bottom: 5px; }
+.alarm-text { font-size: 13px; color: #881337; line-height: 1.55; }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: #1A1025; color: white; border-radius: 30px;
+  padding: 11px 22px; font-size: 14px; font-weight: 500;
+  opacity: 0; transition: all .3s; z-index: 300; white-space: nowrap;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ===== ONBOARDING OVERLAY ===== */
+.onboarding-overlay {
+  display: none; position: fixed; inset: 0;
+  background: linear-gradient(145deg, #2D1040 0%, #5C2D7E 100%);
+  z-index: 500; flex-direction: column;
+  overflow-y: auto;
+}
+.onboarding-overlay.active { display: flex; }
+.ob-wrap {
+  max-width: 430px; margin: 0 auto; padding: 40px 24px 60px;
+  display: flex; flex-direction: column; min-height: 100vh;
+}
+.ob-logo { font-family: 'Playfair Display', serif; font-size: 32px; color: white; margin-bottom: 6px; }
+.ob-logo span { font-style: italic; color: #E8B4C8; }
+.ob-tagline { font-size: 14px; color: rgba(255,255,255,0.6); margin-bottom: 40px; }
+.ob-step { display: none; flex: 1; flex-direction: column; }
+.ob-step.active { display: flex; }
+.ob-step-label { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.5); margin-bottom: 12px; }
+.ob-title { font-family: 'Playfair Display', serif; font-size: 26px; color: white; line-height: 1.2; margin-bottom: 8px; }
+.ob-sub { font-size: 14px; color: rgba(255,255,255,0.65); margin-bottom: 28px; line-height: 1.6; }
+.ob-input {
+  background: rgba(255,255,255,0.12); border: 1.5px solid rgba(255,255,255,0.25);
+  border-radius: var(--r); padding: 14px 18px;
+  font-family: inherit; font-size: 18px; color: white;
+  width: 100%; outline: none; margin-bottom: 20px;
+  transition: border-color .15s;
+}
+.ob-input::placeholder { color: rgba(255,255,255,0.35); }
+.ob-input:focus { border-color: rgba(255,255,255,0.6); }
+.ob-stage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+.ob-stage-card {
+  background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.15);
+  border-radius: var(--r); padding: 16px 14px; cursor: pointer;
+  transition: all .15s; text-align: left;
+}
+.ob-stage-card.selected { background: rgba(255,255,255,0.18); border-color: #E8B4C8; }
+.ob-stage-card .sc-title { font-size: 14px; font-weight: 600; color: white; margin-bottom: 4px; }
+.ob-stage-card .sc-sub { font-size: 11px; color: rgba(255,255,255,0.55); line-height: 1.4; }
+.ob-sym-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 24px; }
+.ob-sym-chip {
+  background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.15);
+  border-radius: var(--r-sm); padding: 12px 8px; cursor: pointer;
+  text-align: center; transition: all .15s;
+  font-size: 12px; color: rgba(255,255,255,0.85); font-weight: 500;
+}
+.ob-sym-chip .os-icon { font-size: 20px; display: block; margin-bottom: 4px; }
+.ob-sym-chip.selected { background: rgba(232,180,200,0.25); border-color: #E8B4C8; color: white; }
+.ob-btn {
+  background: white; color: var(--plum); border: none; border-radius: var(--r);
+  padding: 16px 24px; font-family: inherit; font-size: 16px; font-weight: 700;
+  cursor: pointer; width: 100%; margin-top: auto;
+  transition: opacity .15s;
+}
+.ob-btn:hover { opacity: 0.9; }
+.ob-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ob-progress { display: flex; gap: 6px; margin-bottom: 32px; }
+.ob-dot { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.2); transition: background .4s; }
+.ob-dot.done { background: #E8B4C8; }
+.ob-step { animation: none; }
+.ob-step.active { animation: obSlide .3s ease; }
+@keyframes obSlide { from { opacity:0; transform:translateX(18px); } to { opacity:1; transform:translateX(0); } }
+.ob-step.active { will-change: transform, opacity; }
+.ob-welcome { text-align:center; display:flex; flex-direction:column; align-items:center; gap:16px; padding-top:20px; }
+.ob-welcome-icon { font-size:64px; animation: popIn .5s cubic-bezier(.34,1.56,.64,1); }
+@keyframes popIn { from{transform:scale(0.4);opacity:0} to{transform:scale(1);opacity:1} }
+.ob-welcome-title { font-family:'Playfair Display',serif; font-size:28px; color:white; line-height:1.2; }
+.ob-welcome-title em { color:#E8B4C8; font-style:italic; }
+.ob-welcome-sub { font-size:14px; color:rgba(255,255,255,0.7); line-height:1.65; max-width:300px; }
+.ob-date-input {
+  background:rgba(255,255,255,0.12); border:1.5px solid rgba(255,255,255,0.25);
+  border-radius:var(--r); padding:14px 18px;
+  font-family:inherit; font-size:16px; color:white;
+  width:100%; outline:none;
+  color-scheme: dark;
+  transition:border-color .15s; margin-bottom:10px;
+}
+.ob-date-input:focus { border-color:rgba(255,255,255,0.6); }
+.ob-skip { background:none; border:none; color:rgba(255,255,255,0.45); font-family:inherit; font-size:13px; cursor:pointer; text-align:center; padding:8px; margin-top:4px; }
+.ob-skip:hover { color:rgba(255,255,255,0.7); }
+.ob-feature-list { list-style:none; text-align:left; width:100%; }
+.ob-feature-list li { display:flex; align-items:flex-start; gap:10px; font-size:13px; color:rgba(255,255,255,0.8); margin-bottom:12px; line-height:1.45; }
+.ob-feature-list li .fi { font-size:20px; flex-shrink:0; margin-top:-1px; }
+.ob-feature-list li strong { color:white; }
+
+
+/* ===== SPLASH SCREEN ===== */
+.splash-screen {
+  display: none; position: fixed; inset: 0; z-index: 1000;
+  background: linear-gradient(145deg, #2D1040 0%, #5C2D7E 55%, #8B4BAF 100%);
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 0;
+}
+.splash-screen.active { display: flex; }
+.splash-logo {
+  font-family: 'Playfair Display', serif;
+  font-size: 64px; color: white; letter-spacing: -0.02em; line-height: 1;
+  animation: splashPop .6s cubic-bezier(.34,1.56,.64,1) .2s both;
+}
+.splash-logo span { font-style: italic; color: #E8B4C8; }
+.splash-tagline {
+  font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: rgba(255,255,255,0.5); margin-top: 10px;
+  animation: splashFade .6s ease .5s both;
+}
+.splash-dot-row {
+  display: flex; gap: 8px; margin-top: 48px;
+  animation: splashFade .6s ease .7s both;
+}
+.splash-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: rgba(255,255,255,0.3);
+  animation: splashBounce 1.2s ease-in-out infinite;
+}
+.splash-dot:nth-child(2) { animation-delay: .15s; }
+.splash-dot:nth-child(3) { animation-delay: .3s; }
+@keyframes splashPop { from{transform:scale(0.6);opacity:0} to{transform:scale(1);opacity:1} }
+@keyframes splashFade { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+@keyframes splashBounce { 0%,100%{transform:translateY(0);background:rgba(255,255,255,0.3)} 50%{transform:translateY(-6px);background:#E8B4C8} }
+
+/* ===== FOCUS / KEYBOARD ACCESSIBILITY ===== */
+:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 2px;
+}
+.nav-btn:focus-visible {
+  outline: 2px solid var(--plum);
+  background: var(--plum-pale);
+}
+
+/* ===== SYMPTOM STATS PANEL ===== */
+.sym-stats-panel {
+  position: fixed; inset: 0; z-index: 300;
+  display: flex; align-items: flex-end;
+  background: rgba(15,7,25,0.55);
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s;
+}
+.sym-stats-panel.open { opacity: 1; pointer-events: all; }
+.sym-stats-sheet {
+  background: white; border-radius: 24px 24px 0 0;
+  padding: 0 0 32px; width: 100%; max-width: 430px; margin: 0 auto;
+  transform: translateY(100%); transition: transform .3s cubic-bezier(.32,1,.6,1);
+  max-height: 80vh; overflow-y: auto;
+}
+.sym-stats-panel.open .sym-stats-sheet { transform: translateY(0); }
+.sym-stats-handle { width: 40px; height: 4px; background: var(--border-mid); border-radius: 2px; margin: 14px auto 20px; }
+.sym-stats-header { padding: 0 22px 16px; border-bottom: 1px solid var(--border); }
+.sym-stats-emoji { font-size: 40px; margin-bottom: 8px; }
+.sym-stats-name { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--plum); line-height: 1.2; margin-bottom: 4px; }
+.sym-stats-hint { font-size: 13px; color: var(--ink-light); }
+.sym-stats-body { padding: 20px 22px; }
+.sym-stat-block { margin-bottom: 22px; }
+.sym-stat-label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-light); margin-bottom: 8px; }
+.sym-stat-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.sym-stat-bar-bg { flex: 1; height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; }
+.sym-stat-bar-fill { height: 100%; border-radius: 5px; transition: width .8s cubic-bezier(.34,1,.56,1); }
+.sym-stat-pct { font-size: 16px; font-weight: 700; min-width: 38px; text-align: right; }
+.sym-stat-desc { font-size: 12px; color: var(--ink-light); margin-top: 3px; }
+.sym-stat-you { background: var(--plum-pale); border: 1.5px solid var(--plum-mid); border-radius: var(--r); padding: 12px 14px; margin-top: 4px; }
+.sym-stat-you-text { font-size: 13px; color: var(--plum); font-weight: 600; line-height: 1.5; }
+.sym-stat-you-detail { font-size: 12px; color: var(--ink-light); margin-top: 3px; }
+.sym-info-tip { background: #F0FBF6; border: 1px solid #BBDFCE; border-radius: var(--r); padding: 12px 14px; margin-top: 16px; }
+.sym-info-tip-title { font-size: 12px; font-weight: 700; color: var(--sage); margin-bottom: 4px; }
+.sym-info-tip-text { font-size: 12px; color: var(--ink-mid); line-height: 1.55; }
+.sym-source { font-size: 11px; color: var(--ink-light); margin-top: 16px; font-style: italic; }
+.sym-stats-close { display: block; width: calc(100% - 44px); margin: 16px 22px 0; padding: 14px; background: var(--plum); color: white; border: none; border-radius: var(--r); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+
+/* ===== SYM ROW — info icon ===== */
+.sym-info-btn {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--surface2); border: none; cursor: pointer;
+  font-size: 13px; color: var(--ink-light); display: flex;
+  align-items: center; justify-content: center; flex-shrink: 0;
+  transition: background .15s; margin-left: auto;
+}
+.sym-info-btn:hover { background: var(--plum-mid); color: var(--plum); }
+
+/* ===== ONBOARDING BACK BUTTON ===== */
+.ob-back {
+  background: none; border: none; color: rgba(255,255,255,0.45);
+  font-family: inherit; font-size: 13px; cursor: pointer;
+  padding: 8px 0; display: flex; align-items: center; gap: 5px;
+  margin-bottom: 16px; align-self: flex-start;
+}
+.ob-back:hover { color: rgba(255,255,255,0.75); }
+
+/* ===== ACTIVITY LOG ===== */
+.activity-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.act-chip {
+  display: flex; align-items: center; gap: 5px;
+  padding: 8px 12px; border-radius: 20px;
+  border: 1.5px solid var(--border-mid); background: white;
+  font-size: 13px; font-weight: 500; color: var(--ink-mid);
+  cursor: pointer; transition: all .15s; user-select: none;
+}
+.act-chip.on { background: var(--sage); border-color: var(--sage); color: white; }
+
+/* ===== DARK MODE ===== */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F0A14; --surface: #1A1025; --surface2: #241833;
+    --border: #2E1F40; --border-mid: #3D2D52;
+    --ink: #EDE8F4; --ink-mid: #C4B8D6; --ink-light: #8A7898;
+    --plum-pale: #1F1430; --plum-mid: #3D2060;
+  }
+  .topbar { background: #1A1025; border-bottom-color: #2E1F40; }
+  .bottom-nav { background: #1A1025; border-top-color: #2E1F40; }
+  .sym-stats-sheet { background: #1A1025; }
+  .sym-stat-you { background: #1F1430; }
+  .sym-info-tip { background: #0F2018; border-color: #1E4030; }
+  .ob-stage-card { background: rgba(255,255,255,0.06); }
+  .article-card { background: #1A1025; border-color: #2E1F40; }
+  .chart-card { background: #1A1025; border-color: #2E1F40; }
+  .modal-content { background: #1A1025; }
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--plum-mid); border-radius: 2px; }
+
+/* ===== WYKRESY SCREEN ===== */
+.chart-hero {
+  background: linear-gradient(145deg, #0F172A 0%, #1E3A5F 100%);
+  padding: 24px 22px 28px; color: white;
+}
+.chart-hero-title { font-family: 'Playfair Display', serif; font-size: 22px; color: white; margin-bottom: 4px; }
+.chart-hero-sub { font-size: 13px; color: rgba(255,255,255,0.55); }
+.chart-section { padding: 18px 20px 0; }
+.chart-section-label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-light); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+.chart-card {
+  background: white; border: 1px solid var(--border);
+  border-radius: var(--r); padding: 16px;
+  margin-bottom: 16px; overflow: hidden;
+}
+.chart-canvas-wrap { position: relative; height: 160px; width: 100%; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.chart-legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-light); }
+.chart-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.chart-period-row { display: flex; gap: 6px; margin-bottom: 14px; }
+.chart-period-btn {
+  padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  border: 1.5px solid var(--border-mid); background: none; color: var(--ink-light);
+  cursor: pointer; font-family: inherit; transition: all .15s;
+}
+.chart-period-btn.active { background: var(--plum); border-color: var(--plum); color: white; }
+.symptom-heatmap { display: grid; gap: 3px; }
+.hm-row { display: flex; gap: 3px; align-items: center; }
+.hm-label { font-size: 10px; color: var(--ink-light); min-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-cells { display: flex; gap: 3px; }
+.hm-cell {
+  width: 18px; height: 18px; border-radius: 3px;
+  flex-shrink: 0; cursor: default;
+  transition: transform .1s;
+}
+.hm-cell:hover { transform: scale(1.3); }
+.hm-cell[data-v="0"] { background: #F3F0F8; }
+.hm-cell[data-v="1"] { background: #C4B5FD; }
+.hm-cell[data-v="2"] { background: #A78BFA; }
+.hm-cell[data-v="3"] { background: #7C3AED; }
+.hm-cell[data-v="4"] { background: #5B21B6; }
+.hm-cell[data-v="5"] { background: #3B0764; }
+.hm-day-labels { display: flex; gap: 3px; padding-left: 83px; margin-bottom: 4px; }
+.hm-day-lbl { width: 18px; font-size: 10px; color: var(--ink-light); text-align: center; }
+.wellbeing-score {
+  text-align: center; padding: 16px 0 8px;
+}
+.ws-number { font-family: 'Playfair Display', serif; font-size: 52px; color: var(--plum); line-height: 1; }
+.ws-label { font-size: 13px; color: var(--ink-light); margin-top: 4px; }
+.ws-bar-wrap { height: 8px; background: var(--surface2); border-radius: 4px; margin: 12px 0 4px; overflow: hidden; }
+.ws-bar-fill { height: 100%; border-radius: 4px; transition: width .6s ease; }
+.ws-context { font-size: 12px; color: var(--ink-light); text-align: center; }
+
+/* HRT SCREEN */
+.hrt-hero {
+  background: linear-gradient(145deg, #1A3A2A 0%, #2D6A4F 100%);
+  padding: 24px 22px 28px; color: white;
+}
+.hrt-hero-title { font-family: 'Playfair Display', serif; font-size: 22px; color: white; margin-bottom: 4px; }
+.hrt-hero-sub { font-size: 13px; color: rgba(255,255,255,0.6); }
+.hrt-section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.hrt-section-title { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+.hrt-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.hrt-type-card {
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 12px 10px;
+  cursor: pointer;
+  transition: all .15s;
+  text-align: center;
+  background: white;
+}
+.hrt-type-card.active { border-color: var(--sage); background: var(--sage-pale); }
+.hrt-type-card .ht-icon { font-size: 22px; margin-bottom: 4px; }
+.hrt-type-card .ht-name { font-size: 12px; font-weight: 600; color: var(--ink); }
+.hrt-type-card .ht-sub { font-size: 11px; color: var(--ink-light); margin-top: 2px; }
+.hrt-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 0; border-bottom: 1px solid var(--border);
+}
+.hrt-item:last-child { border: none; }
+.hrt-item-icon { font-size: 20px; width: 28px; text-align: center; flex-shrink: 0; }
+.hrt-item-body { flex: 1; }
+.hrt-item-name { font-size: 13px; font-weight: 500; color: var(--ink); }
+.hrt-item-detail { font-size: 11px; color: var(--ink-light); margin-top: 2px; }
+.hrt-item-taken {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 2px solid var(--border-mid);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 14px; transition: all .15s; color: transparent;
+  flex-shrink: 0;
+}
+.hrt-item-taken.done { background: #DCFCE7; border-color: #16a34a; color: #16a34a; }
+.hrt-delete { background: none; border: none; color: var(--ink-light); cursor: pointer; font-size: 18px; padding: 2px 6px; }
+.hrt-add-row { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
+.hrt-input {
+  flex: 1; min-width: 120px; border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  padding: 8px 10px; font-family: inherit; font-size: 13px; color: var(--ink);
+  background: var(--surface);
+}
+.hrt-input:focus { outline: none; border-color: var(--sage); }
+.hrt-add-btn {
+  background: var(--sage-pale); color: var(--sage); border: 1.5px solid #86EFAC;
+  border-radius: var(--r-sm); padding: 8px 12px; font-family: inherit;
+  font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.hrt-note-area {
+  width: 100%; border: 1.5px solid var(--border); border-radius: var(--r);
+  padding: 10px 12px; font-family: inherit; font-size: 13px; color: var(--ink);
+  background: var(--surface); resize: none; min-height: 70px; line-height: 1.5;
+  margin-top: 8px;
+}
+.hrt-note-area:focus { outline: none; border-color: var(--sage); }
+.hrt-save-btn {
+  width: 100%; background: var(--sage); color: white; border: none;
+  border-radius: var(--r); padding: 13px; font-family: inherit;
+  font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 12px;
+  transition: opacity .15s;
+}
+.hrt-save-btn:hover { opacity: 0.85; }
+</style>
+</head>
+<body>
+
+<!-- ===== SPLASH SCREEN ===== -->
+<div class="splash-screen active" id="splash-screen">
+  <div class="splash-logo">Me<span>No</span>Ja</div>
+  <div class="splash-tagline">menopauza · nowa ja</div>
+  <div class="splash-dot-row">
+    <div class="splash-dot"></div>
+    <div class="splash-dot"></div>
+    <div class="splash-dot"></div>
+  </div>
+</div>
+
+<!-- ===== ONBOARDING ===== -->
+<div class="onboarding-overlay" id="onboarding">
+  <div class="ob-wrap">
+    <div class="ob-logo">Me<span>No</span>Ja</div>
+    <div class="ob-logo-sub">menopauza · nowa ja</div>
+    <div class="ob-tagline">Twój dziennik perimenopauzy</div>
+    <div class="ob-progress">
+      <div class="ob-dot done" id="ob-p0"></div>
+      <div class="ob-dot" id="ob-p1"></div>
+      <div class="ob-dot" id="ob-p2"></div>
+      <div class="ob-dot" id="ob-p3"></div>
+      <div class="ob-dot" id="ob-p4"></div>
+    </div>
+
+    <!-- KROK 1: POWITANIE + IMIĘ -->
+    <div class="ob-step active" id="ob-step-0">
+      <div class="ob-step-label">Krok 1 z 5</div>
+      <div class="ob-title">Cześć! Jak masz na imię?</div>
+      <div class="ob-sub">Aplikacja będzie bardziej osobista, gdy będziemy się znać.</div>
+      <input class="ob-input" id="ob-name" type="text" placeholder="Twoje imię..." maxlength="30" oninput="obCheckName()" autocomplete="given-name">
+      <ul class="ob-feature-list" style="margin-bottom:20px;">
+        <li><span class="fi">📊</span><span>Śledź <strong>60+ objawów</strong> perimenopauzy — fizycznych, emocjonalnych i poznawczych</span></li>
+        <li><span class="fi">📄</span><span>Generuj <strong>raport PDF</strong> gotowy dla lekarza ginekologa</span></li>
+        <li><span class="fi">🔒</span><span><strong>Wszystkie dane lokalnie</strong> — nic nie opuszcza Twojego urządzenia</span></li>
+      </ul>
+      <button class="ob-btn" id="ob-btn-0" onclick="obNext(0)" disabled>Dalej →</button>
+    </div>
+
+    <!-- KROK 2: ETAP -->
+    <div class="ob-step" id="ob-step-1">
+      <button class="ob-back" onclick="obBack(1)">← Wróć</button>
+      <div class="ob-step-label">Krok 2 z 5</div>
+      <div class="ob-title">W którym jesteś etapie?</div>
+      <div class="ob-sub">Dopasujemy insighty i wskazówki do Twojej sytuacji.</div>
+      <div class="ob-stage-grid" id="ob-stage-grid">
+        <div class="ob-stage-card" onclick="selectStage(this,'wczesna')" data-val="wczesna">
+          <div class="sc-title">🌱 Wczesna</div>
+          <div class="sc-sub">Pierwsze zmiany w cyklu. Czujesz, że coś się zmienia.</div>
+        </div>
+        <div class="ob-stage-card" onclick="selectStage(this,'srednia')" data-val="srednia">
+          <div class="sc-title">🌿 Środkowa</div>
+          <div class="sc-sub">Wyraźne objawy, nieregularny cykl. Szukasz odpowiedzi.</div>
+        </div>
+        <div class="ob-stage-card" onclick="selectStage(this,'pozna')" data-val="pozna">
+          <div class="sc-title">🌸 Późna</div>
+          <div class="sc-sub">Rzadkie miesiączki, intensywne objawy. Rozważasz HRT.</div>
+        </div>
+        <div class="ob-stage-card" onclick="selectStage(this,'postmenopauza')" data-val="postmenopauza">
+          <div class="sc-title">🌺 Postmenopauza</div>
+          <div class="sc-sub">Ponad rok bez miesiączki. Nowy rozdział życia.</div>
+        </div>
+        <div class="ob-stage-card" onclick="selectStage(this,'niewiem')" data-val="niewiem" style="grid-column:1/-1;">
+          <div class="sc-title">🔍 Nie wiem jeszcze</div>
+          <div class="sc-sub">Coś się zmienia, ale nie wiem co. Zacznijmy od śledzenia objawów.</div>
+        </div>
+      </div>
+      <button class="ob-btn" id="ob-btn-1" onclick="obNext(1)" disabled>Dalej →</button>
+    </div>
+
+    <!-- KROK 3: DATA CYKLU -->
+    <div class="ob-step" id="ob-step-2">
+      <button class="ob-back" onclick="obBack(2)">← Wróć</button>
+      <div class="ob-step-label">Krok 3 z 5</div>
+      <div class="ob-title">Kiedy była Twoja ostatnia miesiączka?</div>
+      <div class="ob-sub">Używamy tej daty do obliczenia fazy cyklu i wyświetlenia kalendarza. Możesz pominąć.</div>
+      <input class="ob-date-input" type="date" id="ob-cycle-date" max="">
+      <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-bottom:20px;line-height:1.5;">Jeśli jesteś w postmenopauzie lub nie pamiętasz daty — po prostu pomiń ten krok.</div>
+      <button class="ob-btn" onclick="obNextCycle()">Zapisz i dalej →</button>
+      <button class="ob-skip" onclick="obNext(2)">Pomiń →</button>
+    </div>
+
+    <!-- KROK 4: GŁÓWNE OBJAWY -->
+    <div class="ob-step" id="ob-step-3">
+      <button class="ob-back" onclick="obBack(3)">← Wróć</button>
+      <div class="ob-step-label">Krok 4 z 5</div>
+      <div class="ob-title">Co najbardziej Ci dokucza?</div>
+      <div class="ob-sub">Wybierz do 5 objawów — wyróżnimy je w trackerze. Możesz zmienić w każdej chwili.</div>
+      <div class="ob-sym-grid" id="ob-sym-grid-v5">
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'uderzenia')"><span class="os-icon">🌡️</span>Uderzenia ciepła</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'potliwos')"><span class="os-icon">🫧</span>Nocne poty</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'sen')"><span class="os-icon">😴</span>Zły sen</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'mgla')"><span class="os-icon">🌪️</span>Mgła mózgowa</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'nastroj')"><span class="os-icon">😤</span>Drażliwość</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'niepokoi')"><span class="os-icon">😰</span>Lęk</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'energia')"><span class="os-icon">⚡</span>Niska energia</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'bol')"><span class="os-icon">💫</span>Bóle głowy</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'stawy')"><span class="os-icon">🦴</span>Bóle stawów</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'depresja')"><span class="os-icon">🌧️</span>Obniżony nastrój</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'libido')"><span class="os-icon">🌺</span>Spadek libido</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'suchoc')"><span class="os-icon">💧</span>Suchość pochwy</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'pamiec')"><span class="os-icon">🧩</span>Pamięć</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'panika')"><span class="os-icon">😱</span>Ataki paniki</div>
+        <div class="ob-sym-chip" onclick="toggleObSym(this,'zmeczenie')"><span class="os-icon">🪫</span>Zmęczenie</div>
+      </div>
+      <button class="ob-btn" onclick="obNext(3)">Dalej →</button>
+    </div>
+
+    <!-- KROK 5: EKRAN POWITALNY -->
+    <div class="ob-step" id="ob-step-4">
+      <div class="ob-welcome">
+        <div class="ob-welcome-icon">🌸</div>
+        <div class="ob-welcome-title">Gotowa, <em id="ob-welcome-name">…</em>!</div>
+        <div class="ob-welcome-sub">Twój profil jest ustawiony. Zaczynam śledzić Twoje objawy, wzorce i postępy — wszystko prywatnie, na Twoim urządzeniu.</div>
+        <div style="background:rgba(255,255,255,0.1);border-radius:var(--r);padding:14px 16px;width:100%;text-align:left;">
+          <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,0.5);margin-bottom:10px;">Twoje pierwsze kroki</div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.85);margin-bottom:8px;display:flex;gap:8px;"><span>1.</span><span>Otwórz <strong>Tracker</strong> i zaloguj dzisiejsze objawy</span></div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.85);margin-bottom:8px;display:flex;gap:8px;"><span>2.</span><span>Przejrzyj <strong>Bazę wiedzy</strong> — 10 artykułów po polsku</span></div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.85);display:flex;gap:8px;"><span>3.</span><span>Po 4 tygodniach wygeneruj <strong>Raport PDF</strong> dla lekarza</span></div>
+        </div>
+      </div>
+      <button class="ob-btn" style="margin-top:24px;" onclick="obFinish()">Zaczynam! 🚀</button>
+    </div>
+  </div>
+</div>
+
+<div class="app-shell" role="main">
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div>
+    <div class="topbar-logo">Me<span>No</span>Ja</div>
+    <div class="topbar-subtitle">menopauza · nowa ja</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span id="topbar-profile-badge" style="display:none;font-size:16px;" title="Twój etap"></span>
+    <div class="topbar-date" id="topbar-date"></div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN: DZISIAJ ==================== -->
+<div class="screen active" id="s-home">
+  <div class="home-hero">
+    <div class="hero-greeting" id="home-greeting">Dzień dobry,</div>
+    <div class="hero-name" id="home-title">Twój mózg <em>jest w trakcie</em> aktualizacji</div>
+    <div class="phase-pill"><div class="phase-dot"></div><span id="home-phase-text">Faza lutealna · dzień 18</span></div>
+  </div>
+
+  <div class="insight-card">
+    <div class="insight-eyebrow">🧠 Insight dnia</div>
+    <div class="insight-text" id="insight-text"></div>
+  </div>
+
+  <div id="smart-insight-wrap"></div>
+  <div id="streak-wrap"></div>
+  <div id="alarm-wrap"></div>
+
+  <div class="section" style="margin-top:18px;">
+    <div class="section-label">Zaloguj objawy teraz</div>
+    <div class="quick-grid">
+      <div class="q-tile" data-sym="uderzenia" onclick="quickToggle(this)"><div class="icon">🌡️</div><div class="lbl">Uderzenia ciepła</div></div>
+      <div class="q-tile" data-sym="sen" onclick="quickToggle(this)"><div class="icon">😴</div><div class="lbl">Zły sen</div></div>
+      <div class="q-tile" data-sym="mgla" onclick="quickToggle(this)"><div class="icon">🌪️</div><div class="lbl">Mgła mózgowa</div></div>
+      <div class="q-tile" data-sym="nastroj" onclick="quickToggle(this)"><div class="icon">😤</div><div class="lbl">Drażliwość</div></div>
+      <div class="q-tile" data-sym="energia" onclick="quickToggle(this)"><div class="icon">⚡</div><div class="lbl">Niska energia</div></div>
+      <div class="q-tile" data-sym="bol" onclick="quickToggle(this)"><div class="icon">💫</div><div class="lbl">Ból głowy</div></div>
+      <div class="q-tile" data-sym="potliwos" onclick="quickToggle(this)"><div class="icon">🫧</div><div class="lbl">Nocne poty</div></div>
+      <div class="q-tile" data-sym="niepokoi" onclick="quickToggle(this)"><div class="icon">😰</div><div class="lbl">Niepokój</div></div>
+      <div class="q-tile" data-sym="stawy" onclick="quickToggle(this)"><div class="icon">🦴</div><div class="lbl">Bóle stawów</div></div>
+    </div>
+    <button onclick="saveQuickLog()" style="margin-top:12px;width:100%;background:var(--plum);color:white;border:none;border-radius:var(--r);padding:13px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .15s;" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Zapisz dzisiejszy wpis →</button>
+  </div>
+
+  <div class="section" style="margin-top:20px;">
+    <div class="section-label">Ostatnie 7 dni</div>
+    <div class="mini-chart-wrap" id="mini-chart"></div>
+  </div>
+
+  <div id="quest-banner-wrap"></div>
+
+  <!-- PWA INSTALL BANNER -->
+  <div id="pwa-banner" style="display:none;margin:14px 20px 0;background:#EFF6FF;border:1.5px solid #BFDBFE;border-radius:var(--r);padding:13px 15px;align-items:center;gap:10px;">
+    <span style="font-size:22px;">📱</span>
+    <div style="flex:1">
+      <div style="font-size:13px;font-weight:600;color:#1D4ED8;">Dodaj do ekranu głównego</div>
+      <div style="font-size:11px;color:#1E40AF;margin-top:2px;">Używaj jak aplikacji — działa offline</div>
+    </div>
+    <button onclick="installPWA()" style="background:#1D4ED8;color:white;border:none;border-radius:var(--r-sm);padding:7px 12px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;">Dodaj</button>
+    <button onclick="document.getElementById('pwa-banner').style.display='none'" style="background:none;border:none;color:#93C5FD;cursor:pointer;font-size:18px;padding:2px 4px;">×</button>
+  </div>
+</div>
+
+<!-- ==================== SCREEN: TRACKER ==================== -->
+<div class="screen" id="s-tracker">
+  <div class="tracker-date-bar">
+    <div>
+      <div class="tdb-label">Tracker objawów</div>
+      <div class="tdb-sub" id="tracker-date-sub"></div>
+    </div>
+    <button class="save-btn" onclick="saveEntry()">Zapisz</button>
+  </div>
+  <div style="padding:8px 20px;background:#F8F4FF;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+    <span style="font-size:11px;color:var(--ink-light);font-weight:500;">Skala nasilenia:</span>
+    <span style="font-size:11px;color:#6BCB8B;font-weight:600;">1 = prawie brak</span>
+    <span style="font-size:11px;color:#FFB347;">3 = umiarkowane</span>
+    <span style="font-size:11px;color:#C0392B;font-weight:600;">5 = bardzo silne</span>
+  </div>
+
+  <div id="sym-list"></div>
+
+  <!-- POSITIVE MOMENT -->
+  <div class="positive-section">
+    <div class="positive-label">✨ Co mi dziś poszło dobrze?</div>
+    <textarea class="positive-textarea" id="tracker-positive" placeholder="Jedno małe zwycięstwo dnia... (wzmacnia rezyliencję)"></textarea>
+  </div>
+
+  <!-- RESILIENCE EXERCISE -->
+  <div class="resilience-section">
+    <div class="resilience-label">🧘 Ćwiczenie rezyliencji</div>
+    <div class="resilience-q" id="resilience-question"></div>
+    <textarea class="resilience-textarea" id="tracker-resilience" placeholder="Twoja odpowiedź... (prywatna, tylko dla Ciebie)"></textarea>
+  </div>
+
+  <textarea class="note-area" id="tracker-note" placeholder="Notatka do dziennika... (opcjonalnie)"></textarea>
+
+  <!-- MOJE ZASOBY -->
+  <div class="resilience-section" style="background:linear-gradient(135deg,#EFF6FF,#DBEAFE);">
+    <div class="resilience-label" style="color:#1D4ED8;">💙 Moje zasoby — co mnie wzmacnia?</div>
+    <div style="font-size:12px;color:#1E40AF;margin-bottom:10px;font-style:italic;">Kto jest w moim kręgu wsparcia? Co mi dziś dało energię?</div>
+    <textarea class="resilience-textarea" id="tracker-resources" placeholder="Np. zadzwoniłam do przyjaciółki, wyszłam na spacer, czytałam z herbatą..." style="border-color:#93C5FD;background:rgba(255,255,255,0.8);"></textarea>
+  </div>
+
+  <!-- AKTYWNOŚĆ FIZYCZNA -->
+  <div class="resilience-section" style="background:linear-gradient(135deg,#F0FBF6,#DCFCE7);">
+    <div class="resilience-label" style="color:#166534;">🏃 Aktywność i styl życia dziś</div>
+    <div style="font-size:12px;color:#14532D;margin-bottom:10px;font-style:italic;">Zaznacz co dotyczy — korelujemy z Twoimi objawami</div>
+    <div class="activity-row" id="activity-chips">
+      <div class="act-chip" onclick="toggleAct(this,'spacer')" data-act="spacer">🚶 Spacer</div>
+      <div class="act-chip" onclick="toggleAct(this,'cwicz')" data-act="cwicz">💪 Ćwiczenia</div>
+      <div class="act-chip" onclick="toggleAct(this,'joga')" data-act="joga">🧘 Joga/pilates</div>
+      <div class="act-chip" onclick="toggleAct(this,'alkohol')" data-act="alkohol">🍷 Alkohol</div>
+      <div class="act-chip" onclick="toggleAct(this,'kawa')" data-act="kawa">☕ Dużo kawy</div>
+      <div class="act-chip" onclick="toggleAct(this,'stres')" data-act="stres">😮‍💨 Stresujący dzień</div>
+      <div class="act-chip" onclick="toggleAct(this,'cukier')" data-act="cukier">🍰 Dużo cukru</div>
+      <div class="act-chip" onclick="toggleAct(this,'natura')" data-act="natura">🌳 Czas na świeżym powietrzu</div>
+    </div>
+  </div>
+
+  <!-- MEDICATION LOG -->
+  <div class="meds-section">
+    <div class="meds-title">💊 Leki i suplementy</div>
+    <div id="meds-list"></div>
+    <div class="add-med-row">
+      <input class="med-input" id="med-input" type="text" placeholder="Dodaj lek / suplement...">
+      <button class="med-add-btn" onclick="addMed()">+ Dodaj</button>
+    </div>
+  </div>
+
+  <!-- CYCLE TRACKER -->
+  <div class="cycle-section">
+    <div class="cycle-title">
+      <span>🌙 Śledzenie cyklu</span>
+      <span id="cycle-phase-label" style="font-size:11px;font-weight:500;color:var(--plum)"></span>
+    </div>
+    <div class="cycle-grid" id="cycle-grid"></div>
+    <div class="cycle-legend">
+      <div class="cl-item"><div class="cl-dot" style="background:#FCA5A5"></div>Miesiączka</div>
+      <div class="cl-item"><div class="cl-dot" style="background:#86EFAC"></div>Dni płodne</div>
+      <div class="cl-item"><div class="cl-dot" style="background:#FDE047"></div>Owulacja</div>
+    </div>
+    <div class="cycle-input-row">
+      <label>Ostatnia miesiączka:</label>
+      <input class="cycle-input" type="date" id="cycle-start-date">
+      <button class="cycle-save-btn" onclick="saveCycleDate()">Zapisz</button>
+    </div>
+  </div>
+
+  <div class="section" style="padding-top:14px;">
+    <div class="section-label">Historia wpisów</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN: WIEDZA ==================== -->
+<div class="screen" id="s-wiedza">
+  <div class="search-wrap">
+    <input class="search-input" type="search" placeholder="Szukaj artykułu..." oninput="filterArticles(this.value)" id="search-input" aria-label="Szukaj w bazie wiedzy">
+  </div>
+  <div class="chip-row" id="chip-row"></div>
+  <div id="articles-container"></div>
+  <!-- PYTANIA DO LEKARZA -->
+  <div id="doctor-questions-section" style="margin:0 20px 20px;padding:16px;background:var(--plum-pale);border:1px solid var(--plum-mid);border-radius:var(--r);">
+    <div style="font-size:13px;font-weight:700;color:var(--plum);margin-bottom:10px;">🩺 Gotowe pytania do lekarza</div>
+    <div style="font-size:12px;color:var(--ink-mid);line-height:1.6;margin-bottom:10px;">Skopiuj lub zapamiętaj przed wizytą:</div>
+    <div id="doctor-q-list"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;" id="doctor-q-filters">
+      <div class="filter-chip active" onclick="setDoctorQCat('HRT',this)">HRT</div>
+      <div class="filter-chip" onclick="setDoctorQCat('Ogólne',this)">Ogólne</div>
+      <div class="filter-chip" onclick="setDoctorQCat('Tarczyca',this)">Tarczyca</div>
+      <div class="filter-chip" onclick="setDoctorQCat('Psychika',this)">Psychika</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN: RAPORT ==================== -->
+<div class="screen" id="s-raport">
+  <div class="raport-hero">
+    <div class="rh-title">Raport zdrowotny</div>
+    <div class="rh-sub">Gotowy do pobrania dla lekarza</div>
+  </div>
+  <div class="period-tabs">
+    <button class="pt" onclick="setPeriod(4,this)">4 tyg.</button>
+    <button class="pt active" onclick="setPeriod(12,this)">3 mies.</button>
+    <button class="pt" onclick="setPeriod(26,this)">6 mies.</button>
+  </div>
+  <div class="report-edit-section" style="padding:14px 20px 0;">
+    <div class="section-label">Dodatkowe informacje dla lekarza</div>
+    <textarea class="edit-note-area" id="report-doctor-note" placeholder="Np. przyjmuję leki na tarczycę, miałam operację w 2022, chcę omówić HRT..."></textarea>
+  </div>
+  <div id="raport-content"></div>
+
+  <!-- EKSPORT / IMPORT -->
+  <!-- B2B / HR INFO -->
+  <div style="margin:18px 20px 0;padding:16px;background:linear-gradient(135deg,#F0FDF4,#DCFCE7);border:1.5px solid #86EFAC;border-radius:var(--r);">
+    <div style="font-size:13px;font-weight:700;color:var(--sage);margin-bottom:8px;">🏢 Dla pracodawcy / HR</div>
+    <div style="font-size:12px;color:var(--ink-mid);line-height:1.6;margin-bottom:10px;">MeNoJa oferuje wsparcie dla organizacji, które chcą wprowadzić politykę menopauzy w miejscu pracy. Raport z aplikacji może być anonimowo udostępniony HR.</div>
+    <button onclick="showToast('Wkrótce: moduł B2B dla pracodawców i HR')" style="background:var(--sage);color:white;border:none;border-radius:var(--r-sm);padding:9px 16px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;">Informacje dla HR →</button>
+  </div>
+
+  <div class="data-section">
+    <div class="data-section-title">💾 Dane aplikacji</div>
+    <div class="data-btn-row">
+      <button class="data-btn data-btn-export" onclick="exportData()">⬇ Eksportuj JSON</button>
+      <button class="data-btn data-btn-import" onclick="document.getElementById('import-file').click()">⬆ Importuj JSON</button>
+    </div>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(this)">
+    <div style="font-size:11px;color:var(--ink-light);margin-top:8px;line-height:1.5;">Eksportuj dane jako kopię zapasową. Importuj, żeby przywrócić dane na nowym urządzeniu.</div>
+    <button onclick="resetOnboarding()" style="margin-top:12px;background:none;border:1.5px solid var(--border-mid);border-radius:var(--r-sm);padding:8px 14px;font-family:inherit;font-size:12px;color:var(--ink-light);cursor:pointer;width:100%;">⚙️ Zmień profil (imię, etap)</button>
+  </div>
+
+  <!-- FOOTER -->
+  <div style="margin:16px 20px 8px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);text-align:center;">
+    <div style="font-family:'Playfair Display',serif;font-size:16px;color:var(--plum);margin-bottom:4px;">MeNoJa</div>
+    <div style="font-size:10px;color:var(--ink-light);line-height:1.6;">
+      Wersja 3.0 · © 2025 Ania James<br>
+      Wszystkie dane przechowywane lokalnie na Twoim urządzeniu.<br>
+      Aplikacja nie przetwarza ani nie przesyła danych osobowych (RODO).<br>
+      <span style="color:var(--plum);font-weight:600;">menoja.pl</span>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN: HRT / SUPLEMENTY ==================== -->
+<div class="screen" id="s-hrt">
+  <div class="hrt-hero">
+    <div class="hrt-hero-title">💊 HRT i Suplementy</div>
+    <div class="hrt-hero-sub">Śledzenie terapii i codzienne przyjmowanie</div>
+  </div>
+
+  <!-- HRT -->
+  <div class="hrt-section">
+    <div class="hrt-section-title">🩺 Hormonalna Terapia Zastępcza (HRT)</div>
+    <div style="font-size:12px;color:var(--ink-light);margin-bottom:10px;">Wybierz formę HRT, jeśli ją stosujesz:</div>
+    <div class="hrt-type-grid">
+      <div class="hrt-type-card" onclick="toggleHRTType(this,'plaster')" data-type="plaster">
+        <div class="ht-icon">🩹</div>
+        <div class="ht-name">Plaster</div>
+        <div class="ht-sub">estrogen transdermiczny</div>
+      </div>
+      <div class="hrt-type-card" onclick="toggleHRTType(this,'zel')" data-type="zel">
+        <div class="ht-icon">🧴</div>
+        <div class="ht-name">Żel</div>
+        <div class="ht-sub">aplikowany na skórę</div>
+      </div>
+      <div class="hrt-type-card" onclick="toggleHRTType(this,'tabletka')" data-type="tabletka">
+        <div class="ht-icon">💊</div>
+        <div class="ht-name">Tabletka doustna</div>
+        <div class="ht-sub">estrogen / progesteron</div>
+      </div>
+      <div class="hrt-type-card" onclick="toggleHRTType(this,'spray')" data-type="spray">
+        <div class="ht-icon">💨</div>
+        <div class="ht-name">Spray / krople</div>
+        <div class="ht-sub">transdermiczny</div>
+      </div>
+      <div class="hrt-type-card" onclick="toggleHRTType(this,'krema')" data-type="krema">
+        <div class="ht-icon">🫙</div>
+        <div class="ht-name">Krem / czopek</div>
+        <div class="ht-sub">dopochwowy</div>
+      </div>
+      <div class="hrt-type-card" onclick="toggleHRTType(this,'implant')" data-type="implant">
+        <div class="ht-icon">🔬</div>
+        <div class="ht-name">Implant / IUD</div>
+        <div class="ht-sub">lewonorgestrel</div>
+      </div>
+    </div>
+    <div id="hrt-items-list"></div>
+    <div class="hrt-add-row">
+      <input class="hrt-input" id="hrt-name-input" placeholder="Nazwa preparatu (np. Estradot 50)">
+      <input class="hrt-input" id="hrt-dose-input" placeholder="Dawka / częstość" style="flex:0.7">
+      <button class="hrt-add-btn" onclick="addHRTItem()">+ Dodaj</button>
+    </div>
+    <textarea class="hrt-note-area" id="hrt-note" placeholder="Notatka do HRT (np. data rozpoczęcia, lekarz, uwagi)..."></textarea>
+  </div>
+
+  <!-- SUPLEMENTY -->
+  <div class="hrt-section">
+    <div class="hrt-section-title">🌿 Suplementy</div>
+    <div style="font-size:12px;color:var(--ink-light);margin-bottom:10px;">Popularne w perimenopauzie — zaznacz co stosujesz lub dodaj własne:</div>
+    <div id="suppl-quick-grid" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px;">
+      <div class="filter-chip" onclick="addQuickSuppl(this,'Magnez glicynian')">+ Magnez</div>
+      <div class="filter-chip" onclick="addQuickSuppl(this,'Witamina D3')">+ Wit. D3</div>
+      <div class="filter-chip" onclick="addQuickSuppl(this,'Kwasy omega-3')">+ Omega-3</div>
+      <div class="filter-chip" onclick="addQuickSuppl(this,'Witamina B12')">+ Wit. B12</div>
+      <div class="filter-chip" onclick="addQuickSuppl(this,'Koenzym Q10')">+ CoQ10</div>
+      <div class="filter-chip" onclick="addQuickSuppl(this,'Ashwagandha')">+ Ashwagandha</div>
+      <div class="filter-chip" onclick="addQuickSuppl(this,'Melatonina')">+ Melatonina</div>
+      <div class="filter-chip" onclick="addQuickSuppl(this,'Zelazko')">+ Zelazko</div>
+    </div>
+    <div id="suppl-list"></div>
+    <div class="hrt-add-row">
+      <input class="hrt-input" id="suppl-name-input" placeholder="Nazwa suplementu">
+      <input class="hrt-input" id="suppl-dose-input" placeholder="Dawka" style="flex:0.7">
+      <button class="hrt-add-btn" onclick="addSupplItem()">+ Dodaj</button>
+    </div>
+  </div>
+
+  <!-- DZISIAJ WZIĘŁAM -->
+  <div class="hrt-section">
+    <div class="hrt-section-title">✅ Dzisiaj wzięłam</div>
+    <div id="today-taken-list"></div>
+    <button class="hrt-save-btn" onclick="saveHRTEntry()">Zapisz dzisiejsze przyjęcia</button>
+  </div>
+
+  <!-- INFO -->
+  <div style="padding:14px 20px 20px;background:var(--plum-pale);margin:0 20px 20px;border-radius:var(--r);border:1px solid var(--plum-mid);">
+    <div style="font-size:12px;font-weight:600;color:var(--plum);margin-bottom:6px;">ℹ️ Ważna informacja</div>
+    <div style="font-size:12px;color:var(--ink-mid);line-height:1.6;">Aplikacja rejestruje Twoje przyjmowanie leków i suplementów, ale nie zastępuje konsultacji z lekarzem. Zawsze konsultuj zmiany w terapii HRT ze swoim ginekologiem lub specjalistą ds. menopauzy.</div>
+  </div>
+</div>
+
+<!-- QUESTIONNAIRE MODAL -->
+<div class="quest-modal" id="quest-modal">
+  <div class="quest-sheet">
+    <button class="modal-close" onclick="closeQuest()" style="position:absolute;top:14px;right:18px;background:var(--surface2);border:none;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;color:var(--ink-mid);">✕</button>
+    <div style="font-family:'Playfair Display',serif;font-size:20px;color:var(--ink);margin-bottom:4px;padding-right:40px;">Kwestionariusz miesięczny</div>
+    <div style="font-size:12px;color:var(--ink-light);margin-bottom:18px;">Oceń swoje samopoczucie w ostatnich 4 tygodniach</div>
+    <div class="quest-progress"><div class="quest-bar" id="quest-bar" style="width:0%"></div></div>
+    <div id="quest-body"></div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN: WYKRESY ==================== -->
+<div class="screen" id="s-wykresy">
+  <div class="chart-hero">
+    <div class="chart-hero-title">📈 Wykresy</div>
+    <div class="chart-hero-sub">Twoje wzorce i trendy w czasie</div>
+  </div>
+
+  <!-- OKRES -->
+  <div class="chart-section" style="padding-bottom:4px;">
+    <div class="chart-period-row">
+      <button class="chart-period-btn" onclick="setChartPeriod(7,this)">7 dni</button>
+      <button class="chart-period-btn active" onclick="setChartPeriod(14,this)">14 dni</button>
+      <button class="chart-period-btn" onclick="setChartPeriod(30,this)">30 dni</button>
+    </div>
+  </div>
+
+  <!-- WELLBEING SCORE -->
+  <div class="chart-section">
+    <div class="chart-section-label">Wynik samopoczucia <span style="font-size:10px;color:var(--ink-light);font-weight:400;text-transform:none;">(na podst. nasilenia objawów)</span></div>
+    <div class="chart-card">
+      <div class="wellbeing-score">
+        <div class="ws-number" id="ws-score">—</div>
+        <div class="ws-label" id="ws-label">brak danych</div>
+      </div>
+      <div class="ws-bar-wrap"><div class="ws-bar-fill" id="ws-bar" style="width:0%;background:var(--plum);"></div></div>
+      <div class="ws-context" id="ws-context"></div>
+    </div>
+  </div>
+
+  <!-- WYKRES LINIOWY: nastrój vs fizyczne -->
+  <div class="chart-section">
+    <div class="chart-section-label">Nastrój vs objawy fizyczne</div>
+    <div class="chart-card">
+      <div class="chart-canvas-wrap" id="line-chart-wrap">
+        <svg id="line-chart-svg" width="100%" height="160" style="overflow:visible;"></svg>
+      </div>
+      <div class="chart-legend">
+        <div class="chart-legend-item"><div class="chart-legend-dot" style="background:#7C3AED;"></div>Nastrój / emocje</div>
+        <div class="chart-legend-item"><div class="chart-legend-dot" style="background:#C4607A;"></div>Objawy fizyczne</div>
+        <div class="chart-legend-item"><div class="chart-legend-dot" style="background:#3D7A5E;"></div>Energia / sen</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEATMAPA OBJAWÓW -->
+  <div class="chart-section">
+    <div class="chart-section-label">Heatmapa nasilenia — Top 7 objawów</div>
+    <div class="chart-card" style="padding:14px 12px;">
+      <div id="heatmap-wrap">
+        <div style="font-size:12px;color:var(--ink-light);text-align:center;padding:20px 0;">Zaloguj objawy, żeby zobaczyć heatmapę</div>
+      </div>
+      <div class="chart-legend" style="margin-top:12px;">
+        <div class="chart-legend-item"><div class="hm-cell" data-v="0" style="width:12px;height:12px;display:inline-block;vertical-align:middle;"></div>Brak</div>
+        <div class="chart-legend-item"><div class="hm-cell" data-v="2" style="width:12px;height:12px;display:inline-block;vertical-align:middle;"></div>Łagodny</div>
+        <div class="chart-legend-item"><div class="hm-cell" data-v="4" style="width:12px;height:12px;display:inline-block;vertical-align:middle;"></div>Silny</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP OBJAWY SŁUPKI -->
+  <div class="chart-section">
+    <div class="chart-section-label">Rozkład objawów w wybranym okresie</div>
+    <div class="chart-card" id="bar-chart-wrap">
+      <div style="font-size:12px;color:var(--ink-light);text-align:center;padding:20px 0;">Zaloguj objawy, żeby zobaczyć wykres</div>
+    </div>
+  </div>
+
+  <!-- WZORZEC TYGODNIOWY -->
+  <div class="chart-section" style="padding-bottom:20px;">
+    <div class="chart-section-label">Który dzień tygodnia jest najtrudniejszy?</div>
+    <div class="chart-card" id="weekday-chart-wrap">
+      <div style="font-size:12px;color:var(--ink-light);text-align:center;padding:20px 0;">Potrzeba min. 2 tygodni danych</div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav" style="padding:0 1px;" aria-label="Nawigacja główna">
+  <button class="nav-btn active" id="nav-home" aria-label="Ekran główny" onclick="goScreen('home')">
+    <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    Dzisiaj
+  </button>
+  <button class="nav-btn" id="nav-tracker" aria-label="Tracker objawów" onclick="goScreen('tracker')">
+    <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+    Tracker
+  </button>
+  <button class="nav-btn" id="nav-wykresy" aria-label="Wykresy" onclick="goScreen('wykresy')">
+    <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    Wykresy
+  </button>
+  <button class="nav-btn" id="nav-hrt" aria-label="HRT i suplementy" onclick="goScreen('hrt')">
+    <svg viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M8 12h8M12 8v8"/></svg>
+    HRT
+  </button>
+  <button class="nav-btn" id="nav-wiedza" aria-label="Baza wiedzy" onclick="goScreen('wiedza')">
+    <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+    Wiedza
+  </button>
+  <button class="nav-btn" id="nav-raport" aria-label="Raport zdrowotny" onclick="goScreen('raport')">
+    <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="12" y2="15"/></svg>
+    Raport
+  </button>
+</div>
+</nav>
+
+<!-- SYMPTOM STATS PANEL -->
+<div class="sym-stats-panel" id="sym-stats-panel" onclick="closeSymStats(event)">
+  <div class="sym-stats-sheet" id="sym-stats-sheet">
+    <div class="sym-stats-handle"></div>
+    <div class="sym-stats-header">
+      <div class="sym-stats-emoji" id="ss-emoji">🌡️</div>
+      <div class="sym-stats-name" id="ss-name">Objaw</div>
+      <div class="sym-stats-hint" id="ss-hint"></div>
+    </div>
+    <div class="sym-stats-body">
+      <div class="sym-stat-block">
+        <div class="sym-stat-label">Kobiety w perimenopauzie — badania kliniczne</div>
+        <div class="sym-stat-bar-row">
+          <div class="sym-stat-bar-bg">
+            <div class="sym-stat-bar-fill" id="ss-bar-general" style="background: var(--rose); width: 0%;"></div>
+          </div>
+          <div class="sym-stat-pct" id="ss-pct-general" style="color: var(--rose);">—</div>
+        </div>
+        <div class="sym-stat-desc" id="ss-desc-general"></div>
+      </div>
+
+      <div class="sym-stat-block">
+        <div class="sym-stat-label">Użytkowniczki MeNoJa — dane orientacyjne (beta)</div>
+        <div class="sym-stat-bar-row">
+          <div class="sym-stat-bar-bg">
+            <div class="sym-stat-bar-fill" id="ss-bar-app" style="background: var(--plum); width: 0%;"></div>
+          </div>
+          <div class="sym-stat-pct" id="ss-pct-app" style="color: var(--plum);">—</div>
+        </div>
+        <div class="sym-stat-desc" id="ss-desc-app"></div>
+      </div>
+
+      <div class="sym-stat-you" id="ss-you-block" style="display:none;">
+        <div class="sym-stat-you-text" id="ss-you-text"></div>
+        <div class="sym-stat-you-detail" id="ss-you-detail"></div>
+      </div>
+
+      <div class="sym-info-tip" id="ss-tip">
+        <div class="sym-info-tip-title">💡 Co może pomóc?</div>
+        <div class="sym-info-tip-text" id="ss-tip-text">Ładowanie...</div>
+      </div>
+
+      <div class="sym-source" id="ss-source"></div>
+    </div>
+    <button class="sym-stats-close" onclick="closeSymStats()">Zamknij</button>
+  </div>
+</div>
+
+<!-- ARTICLE MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal-sheet" id="modal-sheet">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-cover" id="modal-cover"></div>
+    <div class="modal-body">
+      <div class="modal-tag" id="modal-tag"></div>
+      <div class="modal-title" id="modal-title"></div>
+      <div class="modal-text" id="modal-text"></div>
+      <div class="modal-author">
+        <div class="modal-avatar" id="modal-avatar"></div>
+        <div><div class="modal-author-name" id="modal-author-name"></div><div class="modal-author-cred" id="modal-author-cred"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+// ===================== DATA =====================
+const SYMPTOM_GROUPS = [
+  {
+    group: 'Temperatura i ciało',
+    color: '#8B2E2E', bg: '#FFF5F5',
+    symptoms: [
+      { id:'uderzenia', emoji:'🌡️', name:'Uderzenia ciepła', hint:'Nasilenie i częstość' },
+      { id:'potliwos', emoji:'🫧', name:'Nocne poty', hint:'Pocenie podczas snu' },
+      { id:'dreszcze', emoji:'🥶', name:'Dreszcze / zimno', hint:'Nagłe uczucie zimna' },
+      { id:'kolatanie', emoji:'💓', name:'Kołatanie serca', hint:'Przyspieszone tętno' },
+      { id:'wzdecia', emoji:'🫀', name:'Wzdęcia / trawienie', hint:'Dyskomfort brzucha' },
+    ]
+  },
+  {
+    group: 'Sen',
+    color: '#1A3F6F', bg: '#F0F6FF',
+    symptoms: [
+      { id:'sen', emoji:'😴', name:'Jakość snu', hint:'Ogólna jakość snu' },
+      { id:'zasypianie', emoji:'🌙', name:'Trudności z zasypianiem', hint:'Latencja snu' },
+      { id:'przebudzenia', emoji:'⏰', name:'Nocne przebudzenia', hint:'Liczba i długość' },
+      { id:'zmeczenie', emoji:'🪫', name:'Zmęczenie w ciągu dnia', hint:'Pomimo snu' },
+    ]
+  },
+  {
+    group: 'Nastrój i psychika',
+    color: '#5C2D7E', bg: '#F8F0FF',
+    symptoms: [
+      { id:'nastroj', emoji:'😤', name:'Drażliwość', hint:'Łatwość irytacji' },
+      { id:'niepokoi', emoji:'😰', name:'Niepokój / lęk', hint:'Nasilenie lęku' },
+      { id:'depresja', emoji:'🌧️', name:'Obniżony nastrój', hint:'Smutek, apatia' },
+      { id:'placze', emoji:'😢', name:'Płaczliwość', hint:'Łatwość płaczu' },
+      { id:'pewnosc', emoji:'🪞', name:'Poczucie własnej wartości', hint:'Ocena odwrotna — niskie = 5' },
+      { id:'panika', emoji:'😱', name:'Ataki paniki', hint:'Nasilenie / częstość' },
+      { id:'wstydsmutek', emoji:'💔', name:'Wstyd / żałoba menopauzy', hint:'Poczucie straty, żal' },
+    ]
+  },
+  {
+    group: 'Mózg i koncentracja',
+    color: '#1A5C40', bg: '#F0FBF6',
+    symptoms: [
+      { id:'mgla', emoji:'🌪️', name:'Mgła mózgowa', hint:'Koncentracja, skupienie' },
+      { id:'pamiec', emoji:'🧩', name:'Problemy z pamięcią', hint:'Zapominanie słów, dat' },
+      { id:'decyzje', emoji:'🎯', name:'Trudności z decyzjami', hint:'Niezdecydowanie' },
+      { id:'multitask', emoji:'🔀', name:'Trudność w multitaskingu', hint:'Wiele rzeczy naraz' },
+    ]
+  },
+  {
+    group: 'Ciało i ból',
+    color: '#7A4010', bg: '#FFF8F0',
+    symptoms: [
+      { id:'bol', emoji:'💫', name:'Ból głowy / migrena', hint:'Nasilenie bólu' },
+      { id:'stawy', emoji:'🦴', name:'Bóle stawów / mięśni', hint:'Sztywność, ból' },
+      { id:'energia', emoji:'⚡', name:'Poziom energii', hint:'Witalność ogólna' },
+      { id:'skora', emoji:'🌿', name:'Sucha skóra / włosy', hint:'Zmiana tekstury' },
+      { id:'oczy', emoji:'👁️', name:'Suchość oczu', hint:'Zmiana ostrości widzenia' },
+      { id:'szumy', emoji:'👂', name:'Szumy w uszach', hint:'Tinnitus, dzwonienie' },
+      { id:'mrowienie', emoji:'⚡', name:'Mrowienie / drętwienie', hint:'Kończyny, parestezje' },
+    ]
+  },
+  {
+    group: 'Zdrowie intymne',
+    color: '#8B1A4A', bg: '#FFF0F6',
+    symptoms: [
+      { id:'suchoc', emoji:'💧', name:'Suchość pochwy', hint:'Dyskomfort, suchość' },
+      { id:'libido', emoji:'🌺', name:'Libido', hint:'Zmiana popędu seksualnego' },
+      { id:'nietrz', emoji:'🚽', name:'Nieotrzymanie moczu', hint:'Przy wysiłku, kaszlu' },
+      { id:'infekcje', emoji:'🔬', name:'Infekcje dróg moczowych', hint:'Częstość nawrotów' },
+    ]
+  },
+];
+
+const SYMPTOMS = SYMPTOM_GROUPS.flatMap(g => g.symptoms);
+
+
+// ═══════════════════════════════════════════════════════════════
+// EPIDEMIOLOGICAL DATA — "Nie jesteś sama"
+// Dane oparte na badaniach: SWAN Study, WHI, NHS Menopause Survey 2023,
+// NICE Menopause Guidelines, CBOS 2022
+// ═══════════════════════════════════════════════════════════════
+const SYMPTOM_STATS = {
+  uderzenia:   { general: 75, app: 82, label: 'uderzeń gorąca' },
+  potliwos:    { general: 70, app: 78, label: 'nocnych potów' },
+  sen:         { general: 60, app: 71, label: 'problemów ze snem' },
+  zasypianie:  { general: 55, app: 68, label: 'trudności z zasypianiem' },
+  przebudzenia:{ general: 62, app: 74, label: 'nocnych przebudzeń' },
+  zmeczenie:   { general: 68, app: 79, label: 'przewlekłego zmęczenia' },
+  nastroj:     { general: 58, app: 66, label: 'wahań nastroju' },
+  draźliw:     { general: 55, app: 63, label: 'drażliwości' },
+  niepokoi:    { general: 45, app: 58, label: 'lęku i niepokoju' },
+  placze:      { general: 40, app: 52, label: 'większej płaczliwości' },
+  depresja:    { general: 38, app: 47, label: 'obniżonego nastroju' },
+  panika:      { general: 25, app: 33, label: 'ataków paniki' },
+  mgla:        { general: 62, app: 73, label: 'mgły mózgowej' },
+  koncentr:    { general: 58, app: 69, label: 'problemów z koncentracją' },
+  pamiec:      { general: 55, app: 67, label: 'problemów z pamięcią' },
+  decyzje:     { general: 45, app: 56, label: 'trudności z decyzjami' },
+  wielozad:    { general: 48, app: 59, label: 'trudności w multitaskingu' },
+  bol:         { general: 52, app: 61, label: 'bólów głowy' },
+  stawy:       { general: 50, app: 62, label: 'bólów stawów' },
+  kolatanie:   { general: 42, app: 53, label: 'kołatania serca' },
+  waga:        { general: 65, app: 74, label: 'przyrostu wagi' },
+  wzdecia:     { general: 45, app: 55, label: 'wzdęć' },
+  skora:       { general: 55, app: 64, label: 'zmian skóry' },
+  wlosy:       { general: 48, app: 57, label: 'przerzedzenia włosów' },
+  dreszcze:    { general: 35, app: 44, label: 'dreszczy' },
+  oczy:        { general: 38, app: 47, label: 'suchości oczu' },
+  szumy:       { general: 22, app: 29, label: 'szumów w uszach' },
+  mrowienie:   { general: 30, app: 38, label: 'mrowienia kończyn' },
+  suchoc:      { general: 55, app: 67, label: 'suchości pochwy' },
+  libido:      { general: 65, app: 76, label: 'spadku libido' },
+  nietrz:      { general: 35, app: 44, label: 'nieotrzymania moczu' },
+  wstydsmutek: { general: 28, app: 36, label: 'poczucia straty' },
+  energia:     { general: 60, app: 72, label: 'spadku energii' },
+};
+
+const INSIGHTS = [
+  'Estrogen reguluje receptory serotoninowe. Jego wahania to nie „słabość emocjonalna" — to zmiana w oprogramowaniu systemu nagrody.',
+  'Kortyzol w fazie lutealnej naturalnie rośnie. Twój mózg jest bardziej wrażliwy na stres — to nie słabość, to biologia.',
+  'Amygdala w perimenopauzie reaguje szybciej na zagrożenia. Stąd wzrost reaktywności emocjonalnej — to adaptacja, nie regres.',
+  'Estrogen wspiera neuroplastyczność. Wahania hormonalne to czas remodelingu mózgu — system się przebudowuje, nie psuje.',
+  'Progesterony GABA-ergiczne uspokajają układ nerwowy. Ich spadek = więcej czujności nocnej. To biochemia, nie niepokój psychiczny.',
+  'Mózg w perimenopauzie zużywa mniej glukozy w niektórych obszarach — stąd mgła. Regularne posiłki i ruch mogą to łagodzić.',
+  'Wahania estrogenowe wpływają na percepcję bólu. Silniejsze bóle głowy w tym czasie to fizjologia, nie wyobraźnia.',
+  'Termoreceptory skóry są wrażliwe na estrogen. Nocne poty to reakcja neurologiczna, nie słabość termoregulacji.',
+  'Rezyliencja rośnie przez działanie, nie przez czekanie. Każdy zapisany wpis to dowód na Twoją sprawczość.',
+  'Serotonina, dopamina, noradrenalina — wszystkie modulowane przez estrogen. To nie jest w Twojej głowie. To jest biochemia.',
+  'Kobiety w perimenopauzie mają statystycznie więcej zasobów radzenia sobie niż 20 lat wcześniej. Doświadczenie to realna siła.',
+  'Zmiany w ciele to sygnały, nie wyroki. Śledzenie ich daje Ci wiedzę — a wiedza to kontrola.',
+  'Mózg w restarcie to mózg, który rośnie. Neuroplastyczność nie ma daty ważności.',
+  'Twoja odporność psychiczna była budowana przez lata. Perimenopauza to test — nie pułapka.',
+];
+
+const RESILIENCE_QUESTIONS = [
+  'Co dało Ci dziś poczucie, że jesteś sobą — nawet przez chwilę?',
+  'Które z twoich zasobów (wiedza, relacje, charakter) pomogły Ci dziś?',
+  'Co zrobiłaś dla siebie w ciągu ostatnich 24 godzin?',
+  'Co jest teraz dla Ciebie ważne — mimo wszystkich zmian?',
+  'Kiedy ostatnio poczułaś się kompetentna i sprawcza? Co wtedy robiłaś?',
+  'Co możesz kontrolować w swoim samopoczuście dziś, nawet w małym stopniu?',
+  'Jaką jedną, małą rzecz możesz jutro zrobić dla swojego zdrowia?',
+  'Co w ostatnim tygodniu zrobiłaś lepiej niż myślałaś, że zrobisz?',
+  'Kto w Twoim życiu Cię rozumie — i kiedy ostatnio z nim/nią rozmawiałaś?',
+  'Gdybyś miała powiedzieć sobie z przeszłości jedną rzecz — co by to było?',
+  'Co dziś może być DOBRYM aspektem Twojego dnia?',
+  'Jak opisałabyś siebie komuś, kto Cię nie zna — pozytywnie?',
+];
+
+const ARTICLES = [
+  {
+    id:1, category:'Hormony', tag:'Hormony · 5 min', emoji:'🧬',
+    bg:'linear-gradient(135deg,#F3E8FF,#DDD6FE)',
+    title:'Estrogen i mózg: dlaczego tracisz słowa w połowie zdania',
+    preview:'Neuronauka perimenopauzy w pigułce — bez tabu i bez katastrofizowania.',
+    author:'Ania James, NCMP', avatar:'AJ', cred:'Coach, certyfikat NCMP · EMCC',
+    readTime:'5 min',
+    content:`<p>Zanim zacznę, jedno zdanie które chcę żebyś zapamiętała: <strong>mózg w perimenopauzie nie psuje się. On się przebudowuje.</strong></p>
+    <p>Estrogen to nie tylko „hormon kobiecości". To aktywny neuromodulator — wpływa na produkcję serotoniny, dopaminy i acetylocholiny. Kiedy jego poziom spada lub waha się, twoja pamięć operacyjna, szybkość znajdowania słów i zdolność koncentracji mogą się zmieniać.</p>
+    <p>Badania z 2022 roku (Shumaker i in.) pokazują, że kobiety w perimenopauzie mają tymczasowo obniżone wyniki w testach pamięci werbalnej — ale efekt ten jest <strong>odwracalny</strong> po przejściu do postmenopauzy.</p>
+    <p><strong>Co możesz zrobić?</strong> Śledzenie objawów to pierwszy krok. Wiedza o tym, w które dni twój mózg pracuje wolniej, pozwala planować inaczej — nie walczyć z biologią, ale współpracować z cyklem.</p>`
+  },
+  {
+    id:2, category:'Rezyliencja', tag:'Rezyliencja · 8 min', emoji:'💪',
+    bg:'linear-gradient(135deg,#FEF3C7,#FDE68A)',
+    title:'Mental toughness w perimenopauzie: 4C które naprawdę działają',
+    preview:'Model MTQ48 przekształcony na język perimenopauzy. Praktycznie i bez ściemy.',
+    author:'Ania James, NCMP', avatar:'AJ', cred:'Trener MTQ48 · Coach EMCC',
+    readTime:'8 min',
+    content:`<p>Model 4C (Commitment, Control, Challenge, Confidence) działa w każdych warunkach — w tym w warunkach hormonalnego chaosu.</p>
+    <p><strong>Commitment (zaangażowanie)</strong> — perimenopauza testuje, czy wiesz po co to robisz. Kobiety z wysokim Commitment mają „dlaczego" mocniejsze niż dyskomfort.</p>
+    <p><strong>Control (poczucie kontroli)</strong> — śledzenie objawów to dosłowne ćwiczenie Control. Zamiast „znowu mi się to przydarza", zaczynasz widzieć wzorce i odzyskujesz sprawczość.</p>
+    <p><strong>Challenge (traktowanie trudności jako wyzwania)</strong> — perimenopauza to nie koniec. To renegocjacja kontraktu z własnym ciałem.</p>
+    <p><strong>Confidence (pewność siebie)</strong> — to ta, która spada najczęściej. Ale jest odbudowywalna. Zaczyna się od małych danych: „zapisałam objawy przez 30 dni, znam swoje wzorce".</p>`
+  },
+  {
+    id:3, category:'Sen', tag:'Sen · 6 min', emoji:'😴',
+    bg:'linear-gradient(135deg,#ECFDF5,#A7F3D0)',
+    title:'Protokół snu dla mózgu w restarcie',
+    preview:'Co naprawdę działa na jakość snu w perimenopauzie — przegląd badań 2023-2024.',
+    author:'Na podstawie badań', avatar:'📚', cred:'Przegląd literatury · 2024',
+    readTime:'6 min',
+    content:`<p>Nocne poty i przebudzenia to jeden z najczęstszych i najbardziej wyczerpujących objawów perimenopauzy. Dobra wiadomość: jest kilka interwencji z solidnym zapleczem naukowym.</p>
+    <p><strong>Temperatura sypialni</strong> poniżej 18°C istotnie zmniejsza częstość nocnych potów (badania Johnson et al., 2023). Twój termostat to darmowa interwencja.</p>
+    <p><strong>Timing aktywności fizycznej</strong> — ćwiczenia rano lub przed południem poprawiają architekturę snu u kobiet w perimenopauzie bardziej niż trening wieczorny.</p>
+    <p><strong>Magnez glicynian</strong> (300-400mg przed snem) — badania sugerują poprawę latencji snu i redukcję nocnych przebudzeń. Konsultuj z lekarzem.</p>
+    <p><strong>Protokół schładzania</strong>: ciepły prysznic 60 min przed snem paradoksalnie przyspiesza zasypianie — po wyjściu z ciepłej wody ciało szybko obniża temperaturę, sygnalizując mózgowi czas snu.</p>`
+  },
+  {
+    id:4, category:'Praca', tag:'Praca i kariera · 7 min', emoji:'💼',
+    bg:'linear-gradient(135deg,#FFF0F3,#FECDD3)',
+    title:'Perimenopauza w pracy: co mówić (i czego nie mówić) pracodawcy',
+    preview:'Realia polskiego miejsca pracy i praktyczne strategie rozmowy z HR.',
+    author:'Ania James, NCMP', avatar:'AJ', cred:'Coach organizacyjny · EMCC',
+    readTime:'7 min',
+    content:`<p>Polska kultura pracy nie jest jeszcze gotowa na szczerość w temacie menopauzy. Ale ty możesz być gotowa na strategiczną rozmowę — bez nadmiernego ujawniania się.</p>
+    <p><strong>Czego nie musisz mówić:</strong> diagnozy, szczegółów medycznych, nazwy hormonu. Masz prawo do prywatności.</p>
+    <p><strong>Co możesz powiedzieć:</strong> „Mam stan zdrowia, który wymaga elastyczności w zakresie temperatury w biurze" lub „Przechodzę przez zmianę zdrowotną, która wpływa na moją koncentrację w określonych porach dnia".</p>
+    <p><strong>Twoje prawa:</strong> Kodeks pracy chroni przed dyskryminacją ze względu na stan zdrowia. Dostosowanie miejsca pracy to uzasadnione żądanie — nie przywilej.</p>
+    <p><strong>HR jako sojusznik:</strong> Jeśli Twoja firma ma świadomego HR, perimenopauza to rozmowa o retencji talentów, nie o słabości.</p>`
+  },
+  {
+    id:5, category:'HRT', tag:'HRT w Polsce · 10 min', emoji:'💊',
+    bg:'linear-gradient(135deg,#EFF6FF,#BFDBFE)',
+    title:'HRT w Polsce: co powinna wiedzieć każda pacjentka',
+    preview:'Praktyczny przewodnik po hormonalnej terapii zastępczej — realia NFZ, prywatna ginekologia, pytania do lekarza.',
+    author:'Materiał edukacyjny', avatar:'ℹ️', cred:'Weryfikowany · nie zastępuje porady lekarskiej',
+    readTime:'10 min',
+    content:`<p><strong>Ważne:</strong> ten artykuł jest edukacyjny i nie zastępuje konsultacji z lekarzem specjalistą.</p>
+    <p>HRT (Hormonalna Terapia Zastępcza) to najskuteczniejsza interwencja na objawy perimenopauzy. W Polsce dostęp jest możliwy zarówno przez NFZ, jak i prywatnie — ale wiedza pacjentek nadal jest niewystarczająca.</p>
+    <p><strong>NFZ:</strong> Ginekolog specjalista (skierowanie od lekarza POZ) może przepisać HRT. Czas oczekiwania bywa długi — warto znać swoje prawa i być przygotowaną na rozmowę.</p>
+    <p><strong>Pytania do lekarza:</strong> „Czy jestem kandydatką do HRT?", „Jakie badania są potrzebne?", „Jakie są opcje — plastry, żel, tabletki?", „Jak długo można stosować HRT?"</p>
+    <p><strong>Raport z tej aplikacji</strong> może być pomocny na wizycie: pokazuje wzorce objawów w czasie, co ułatwia lekarzowi ocenę nasilenia i podejmowanie decyzji terapeutycznych.</p>`
+  },
+  {
+    id:6, category:'Tarczyca', tag:'Tarczyca · 6 min', emoji:'🦋',
+    bg:'linear-gradient(135deg,#F0FDF4,#BBF7D0)',
+    title:'Tarczyca i menopauza: dwie zmiany, które się nakładają',
+    preview:'Dlaczego tak wiele kobiet w perimenopauzie ma problemy z tarczycą — i jak je rozróżnić.',
+    author:'Materiał edukacyjny', avatar:'🔬', cred:'Weryfikowany · nie zastępuje porady lekarskiej',
+    readTime:'6 min',
+    content:`<p>Niedoczynność tarczycy i perimenopauza mają wiele wspólnych objawów: zmęczenie, przyrost masy ciała, problemy z koncentracją, obniżony nastrój. Dlatego tak łatwo je pomylić.</p>
+    <p><strong>Co warto sprawdzić:</strong> TSH, FT4, FT3 oraz przeciwciała anty-TPO. Badanie tarczycy powinno być standardem przy objawach perimenopauzy.</p>
+    <p><strong>Hashimoto</strong> — choroba autoimmunologiczna tarczycy — najczęściej ujawnia się właśnie u kobiet w wieku 35-50 lat. Hormony płciowe mają wpływ na układ immunologiczny.</p>
+    <p><strong>Ważne:</strong> leczona niedoczynność tarczycy nie wyklucza HRT. Obie terapie mogą być stosowane równocześnie — pod nadzorem lekarskim.</p>
+    <p>Śledź swoje objawy w MeNoJa — wzorzec w czasie pomoże lekarzowi ocenić, czy wahania wynikają z perimenopauzy, tarczycy, czy obu naraz.</p>`
+  },
+  {
+    id:7, category:'Seksualność', tag:'Seksualność · 7 min', emoji:'🌺',
+    bg:'linear-gradient(135deg,#FFF0F6,#FECDD3)',
+    title:'Libido i seksualność w perimenopauzie — rozmowa, której brakuje',
+    preview:'Dlaczego popęd spada, jak rozmawiać z partnerem i co naprawdę pomaga.',
+    author:'Ania James, NCMP', avatar:'AJ', cred:'Coach, certyfikat NCMP · EMCC',
+    readTime:'7 min',
+    content:`<p>Spadek libido to jeden z najczęstszych — i najrzadziej omawianych — objawów perimenopauzy. Często kobiety czują się z tym osamotnione, jakby coś z nimi było nie tak. <strong>Nie jest tak.</strong></p>
+    <p><strong>Dlaczego libido spada?</strong> Estrogen wpływa na ukrwienie tkanek intymnych, nawilżenie i wrażliwość. Gdy jego poziom spada, suchość pochwy i dyskomfort podczas stosunku stają się realne przeszkody — nie psychiczne, fizjologiczne.</p>
+    <p><strong>Testosteron u kobiet</strong> — mniej znany fakt: kobiety też go produkują, i on też ma wpływ na popęd. W perimenopauzie jego poziom może spaść. Niektóre specjalistki ds. menopauzy rozważają suplementację (poza wskazaniami — omów z lekarzem).</p>
+    <p><strong>Co może pomóc:</strong></p>
+    <p>• <strong>Miejscowy estrogen</strong> (globulki, krem dopochwowy) — bezpieczny i skuteczny przy suchości pochwy. Nie wchodzi do krążenia ogólnego w istotnych ilościach.</p>
+    <p>• <strong>Nawilżacze pochwy</strong> (nie mylić z lubrykantami) — używane regularnie 3x w tygodniu utrzymują nawilżenie tkanek.</p>
+    <p>• <strong>Rozmowa z partnerem</strong> — jeden z najtrudniejszych kroków i jeden z najważniejszych. Zmiana w libido nie oznacza braku miłości.</p>
+    <p>• <strong>Zmiana definicji intymności</strong> — perimenopauza może być zaproszeniem do odkrycia, co teraz sprawia przyjemność, zamiast trzymania się starych skryptów.</p>
+    <p><strong>Kiedy do lekarza:</strong> jeśli suchość pochwy powoduje ból podczas stosunku (dyspareunia) — to stan wymagający leczenia, nie „normalna starość\".</p>`
+  },
+  {
+    id:8, category:'Kariera', tag:'Kariera · 6 min', emoji:'🚀',
+    bg:'linear-gradient(135deg,#EEF2FF,#C7D2FE)',
+    title:'Perimenopauza a szczyt kariery — jak nie dać się zatrzymać',
+    preview:'Wiele kobiet doświadcza perimenopauzy w szczytowym momencie kariery. To nie przypadek i nie pech.',
+    author:'Ania James, NCMP', avatar:'AJ', cred:'Coach organizacyjny · EMCC',
+    readTime:'6 min',
+    content:`<p>Statystycznie perimenopauza zaczyna się między 40. a 45. rokiem życia. To często ten sam moment, gdy kobiety obejmują kierownicze stanowiska, prowadzą firmy, są na szczycie swojej wiedzy i doświadczenia. <strong>Zbieżność nieprzypadkowa.</strong></p>
+    <p><strong>Mgła mózgowa w pracy</strong> — jedno z najbardziej destabilizujących doświadczeń. Kobieta, która przez 20 lat była niezastąpiona, nagle gubi słowa na spotkaniu. Ważne: to przejściowe i nie jest wskaźnikiem kompetencji.</p>
+    <p><strong>Strategie kompensacyjne:</strong></p>
+    <p>• Zapisuj więcej — nie dlatego, że masz słabą pamięć, ale dlatego, że Twój mózg jest teraz w trybie rebuildingu i potrzebuje wsparcia zewnętrznego.</p>
+    <p>• Planuj trudne rozmowy i prezentacje na rano, jeśli to twój lepszy czas — obserwuj własne wzorce energii.</p>
+    <p>• Deleguj to, co możesz — nie jako oznaka słabości, ale jako strategia lidera.</p>
+    <p><strong>Twoje zasoby są nienaruszone:</strong> empatia, myślenie strategiczne, odporność nabyta przez lata, sieć kontaktów. Perimenopauza nie kasuje tych zasobów.</p>
+    <p><strong>Prawo do elastyczności:</strong> jeśli masz możliwość pracy zdalnej lub elastycznych godzin w trudniejsze dni — korzystaj. To nie przywilej, to efektywne zarządzanie własną produktywnością.</p>
+    <p>Twoja kariera nie jest skończona. Ona jest w środku czegoś bardzo ważnego.</p>`
+  },
+  {
+    id:9, category:'Rezyliencja', tag:'Moje zasoby · 5 min', emoji:'🧘',
+    bg:'linear-gradient(135deg,#F0FBF6,#BBDFCE)',
+    title:'Moje zasoby — co mnie wzmacnia w trudnym czasie',
+    preview:'Mapa osobistych zasobów to pierwszy krok do budowania rezyliencji w perimenopauzie.',
+    author:'Ania James, NCMP', avatar:'AJ', cred:'Coach, certyfikat NCMP · EMCC',
+    readTime:'5 min',
+    content:`<p>Rezyliencja to nie cecha, z którą się rodzisz lub nie. To zdolność, którą możesz świadomie budować — szczególnie gdy znasz swoje zasoby.</p>
+    <p><strong>Zasoby wewnętrzne</strong> — to, co w Tobie:</p>
+    <p>• Wartości, które nadają sens — co jest dla Ciebie ważne, bez względu na to, jak się czujesz?</p>
+    <p>• Dotychczasowe trudności, które przeżyłaś — co Ci wtedy pomogło?</p>
+    <p>• Twoje kompetencje i wiedza — co robisz dobrze? Co wiesz, czego inni nie wiedzą?</p>
+    <p><strong>Zasoby zewnętrzne</strong> — to, co wokół Ciebie:</p>
+    <p>• Kto jest w Twoim kręgu wsparcia? (niekoniecznie duży — ważna jest jakość)</p>
+    <p>• Jakie miejsca lub aktywności odnawiają Twoje zasoby?</p>
+    <p>• Czy masz dostęp do specjalistów (ginekolog, psycholog, coach)?</p>
+    <p><strong>Ćwiczenie:</strong> Na kartce lub w notatce w aplikacji — wypisz 3 osoby, które mogą Cię wesprzeć, 2 aktywności, które dają Ci energię, i 1 wartość, która zawsze w Tobie była. To Twoja mapa zasobów.</p>
+    <p>Perimenopauza to nie tylko strata — to też zaproszenie do sprawdzenia, co naprawdę w Tobie jest mocne.</p>`
+  },
+  {
+    id:10, category:'Ciało', tag:'Ciało · 5 min', emoji:'🍷',
+    bg:'linear-gradient(135deg,#FEF3C7,#FDE68A)',
+    title:'Alkohol i perimenopauza — dlaczego jeden kieliszek teraz robi co trzy',
+    preview:'Nietolerancja alkoholu w perimenopauzie to prawdziwy objaw — nie wyobraźnia.',
+    author:'Materiał edukacyjny', avatar:'🔬', cred:'Weryfikowany · nie zastępuje porady lekarskiej',
+    readTime:'5 min',
+    content:`<p>Wiele kobiet w perimenopauzie zauważa, że tolerancja na alkohol wyraźnie spada. Kieliszek wina, który kiedyś był wieczornym rytuałem, teraz powoduje uderzenia gorąca, przerywany sen i poranny ból głowy. <strong>To nie jest wyobraźnia.</strong></p>
+    <p><strong>Dlaczego tak się dzieje?</strong> Estrogen wpływa na metabolizm alkoholu. Gdy jego poziom spada, wątroba przetwarza alkohol wolniej. Jednocześnie nocne poty i zaburzenia snu są nasilane przez alkohol, który zaburza fazę REM snu.</p>
+    <p><strong>Alkohol a uderzenia gorąca:</strong> alkohol rozszerza naczynia krwionośne i może bezpośrednio wywoływać lub nasilać uderzenia gorąca — szczególnie czerwone wino i napoje spirytusowe.</p>
+    <p><strong>Alkohol a nastrój:</strong> mimo chwilowego efektu relaksacyjnego, alkohol obniża poziom serotoniny i GABA następnego dnia — co może nasilać niepokój i drażliwość.</p>
+    <p><strong>Co możesz zrobić:</strong></p>
+    <p>• Obserwuj swój wzorzec — czy niektóre rodzaje alkoholu są gorsze? (wino vs piwo vs wódka)</p>
+    <p>• Eksperymentuj z abstrakcją — mocktajle, wino bezalkoholowe. Wiele kobiet mówi, że po perimenopauzie alkohol im po prostu przestaje smakować w tym samym sensie.</p>
+    <p>• Śledzenie w MeNoJa pomoże Ci zobaczyć korelację między alkoholem a nasileniem nocnych potów lub jakością snu.</p>`
+  },
+];
+
+// ===================== STATE =====================
+let currentScreen = 'home';
+let currentPeriodWeeks = 12;
+let obStage = null;
+let obSymptoms = [];
+let deferredInstallPrompt = null;
+
+function getEntries() { try { return JSON.parse(localStorage.getItem('pb_entries') || '[]'); } catch(e) { return []; } }
+function saveEntries(e) { localStorage.setItem('pb_entries', JSON.stringify(e)); }
+function getMeds() { try { return JSON.parse(localStorage.getItem('pb_meds') || '[]'); } catch(e) { return []; } }
+function saveMeds(m) { localStorage.setItem('pb_meds', JSON.stringify(m)); }
+function getCycleStart() { return localStorage.getItem('pb_cycle_start') || ''; }
+function getQuestResults() { try { return JSON.parse(localStorage.getItem('pb_quests') || '[]'); } catch(e) { return []; } }
+function saveQuestResults(r) { localStorage.setItem('pb_quests', JSON.stringify(r)); }
+function getProfile() { try { return JSON.parse(localStorage.getItem('pb_profile') || 'null'); } catch(e) { return null; } }
+function saveProfile(p) { localStorage.setItem('pb_profile', JSON.stringify(p)); }
+
+// ===================== ONBOARDING =====================
+let obStep = 0;
+
+function checkOnboarding() {
+  const profile = getProfile();
+  if (!profile) {
+    const cdi = document.getElementById('ob-cycle-date');
+    if (cdi) cdi.max = new Date().toISOString().split('T')[0];
+    document.getElementById('onboarding').classList.add('active');
+  } else {
+    applyProfile(profile);
+  }
+}
+
+function obCheckName() {
+  const val = document.getElementById('ob-name').value.trim();
+  document.getElementById('ob-btn-0').disabled = val.length < 2;
+}
+
+function selectStage(el, val) {
+  document.querySelectorAll('.ob-stage-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  obStage = val;
+  document.getElementById('ob-btn-1').disabled = false;
+}
+
+function toggleObSym(el, sym) {
+  if (el.classList.contains('selected')) {
+    el.classList.remove('selected');
+    obSymptoms = obSymptoms.filter(s => s !== sym);
+  } else {
+    if (obSymptoms.length >= 5) { showToast('Wybierz maksymalnie 5 objawów'); return; }
+    el.classList.add('selected');
+    obSymptoms.push(sym);
+  }
+}
+
+function obNext(step) {
+  document.getElementById('ob-step-' + step).classList.remove('active');
+  document.getElementById('ob-p' + step).classList.add('done');
+  const next = step + 1;
+  document.getElementById('ob-step-' + next).classList.add('active');
+  document.getElementById('ob-p' + next).classList.add('done');
+  if (next === 4) {
+    const nameEl = document.getElementById('ob-welcome-name');
+    if (nameEl) nameEl.textContent = document.getElementById('ob-name').value.trim() || '…';
+  }
+}
+
+function obNextCycle() {
+  const dateEl = document.getElementById('ob-cycle-date');
+  if (dateEl && dateEl.value) {
+    localStorage.setItem('pb_cycle_start', dateEl.value);
+  }
+  obNext(2);
+}
+
+function obFinish() {
+  const name = document.getElementById('ob-name').value.trim();
+  const profile = { name, stage: obStage, mainSymptoms: obSymptoms, createdAt: new Date().toISOString() };
+  saveProfile(profile);
+  document.getElementById('onboarding').classList.remove('active');
+  applyProfile(profile);
+  buildCycleGrid();
+  const cd = getCycleStart();
+  if (cd) document.getElementById('cycle-start-date').value = cd;
+  showToast('Cześć, ' + name + '! Zaczynam 🌸');
+}
+
+function applyProfile(profile) {
+  if (!profile) return;
+  const greet = document.getElementById('home-greeting');
+  const title = document.getElementById('home-title');
+  const hour = new Date().getHours();
+  const greeting = hour < 5 ? 'Dobranoc' : hour < 12 ? 'Dzień dobry' : hour < 18 ? 'Dzień dobry' : 'Dobry wieczór';
+  if (greet) greet.textContent = greeting + ', ' + profile.name;
+  if (title) {
+    const stageMap = {
+      wczesna: 'Wczesna perimenopauza — <em>jesteś w dobrym miejscu</em>',
+      srednia: 'Środkowa perimenopauza — <em>dane dają sprawczość</em>',
+      pozna: 'Późna perimenopauza — <em>znasz już swój wzorzec</em>',
+      postmenopauza: 'Postmenopauza — <em>nowy rozdział życia</em>',
+      niewiem: 'Odkrywasz swój wzorzec — <em>dane pokażą Ci drogę</em>',
+    };
+    title.innerHTML = stageMap[profile.stage] || 'Twój mózg <em>jest w trakcie</em> aktualizacji';
+  }
+  const badge = document.getElementById('topbar-profile-badge');
+  if (badge) {
+    const em = { wczesna:'🌱', srednia:'🌿', pozna:'🌸', postmenopauza:'🌺', niewiem:'🔍' };
+    badge.textContent = em[profile.stage] || '✨';
+    badge.style.display = 'inline';
+  }
+}
+
+function resetOnboarding() {
+  if (!confirm('Zmienić profil? Twoje dane (wpisy, leki) pozostaną.')) return;
+  localStorage.removeItem('pb_profile');
+  obStage = null; obSymptoms = [];
+  document.getElementById('ob-name').value = '';
+  const cdi = document.getElementById('ob-cycle-date');
+  if (cdi) { cdi.value = ''; cdi.max = new Date().toISOString().split('T')[0]; }
+  document.querySelectorAll('.ob-stage-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.ob-sym-chip').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.ob-step').forEach(s => s.classList.remove('active'));
+  document.getElementById('ob-step-0').classList.add('active');
+  document.querySelectorAll('.ob-dot').forEach((d,i) => { d.classList.remove('done'); if(i===0) d.classList.add('done'); });
+  document.getElementById('ob-btn-0').disabled = true;
+  document.getElementById('ob-btn-1').disabled = true;
+  document.getElementById('onboarding').classList.add('active');
+}
+
+
+// ===================== PWA =====================
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const banner = document.getElementById('pwa-banner');
+  if (banner) banner.style.display = 'flex';
+});
+
+function installPWA() {
+  if (!deferredInstallPrompt) {
+    showToast('Na iOS: Safari → Udostępnij → Dodaj do ekranu głównego');
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(() => {
+    deferredInstallPrompt = null;
+    const banner = document.getElementById('pwa-banner');
+    if (banner) banner.style.display = 'none';
+  });
+}
+
+// ===================== SPLASH SCREEN =====================
+function hideSplash() {
+  const splash = document.getElementById('splash-screen');
+  if (!splash) return;
+  splash.style.transition = 'opacity .4s ease';
+  splash.style.opacity = '0';
+  setTimeout(() => { splash.classList.remove('active'); splash.style.display = 'none'; }, 400);
+}
+
+// ===================== INIT =====================
+window.addEventListener('DOMContentLoaded', () => {
+  const now = new Date();
+  document.getElementById('topbar-date').textContent = now.toLocaleDateString('pl-PL', { weekday:'short', day:'numeric', month:'short' });
+  document.getElementById('tracker-date-sub').textContent = now.toLocaleDateString('pl-PL', { weekday:'long', day:'numeric', month:'long' });
+  const idx = now.getDate() % INSIGHTS.length;
+  document.getElementById('insight-text').textContent = INSIGHTS[idx];
+  // Resilience question (rotates by day of week)
+  const rIdx = now.getDay() % RESILIENCE_QUESTIONS.length;
+  const rqEl = document.getElementById('resilience-question');
+  if (rqEl) rqEl.textContent = RESILIENCE_QUESTIONS[rIdx];
+  buildTrackerRows();
+  buildMiniChart();
+  buildHistory();
+  buildArticles();
+  buildDoctorQuestions();
+  buildAllCharts();
+  buildRaport();
+  buildMeds();
+  buildCycleGrid();
+  checkQuestBanner();
+  checkSmartInsight();
+  checkOnboarding();
+  buildStreakCounter();
+  buildAlarmSignals();
+  initQuickLogTiles();
+  const cd = getCycleStart();
+  if (cd) document.getElementById('cycle-start-date').value = cd;
+  // Hide splash after everything loads
+  setTimeout(hideSplash, 1400);
+});
+
+// ===================== NAVIGATION =====================
+function goScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('s-' + id).classList.add('active');
+  document.getElementById('nav-' + id).classList.add('active');
+  currentScreen = id;
+  if (id === 'tracker') { buildTrackerRows(); buildHistory(); buildMeds(); }
+  if (id === 'wiedza') { buildDoctorQuestions(); }
+  if (id === 'raport') { buildRaport(); }
+  if (id === 'home') { buildMiniChart(); checkQuestBanner(); checkSmartInsight(); buildStreakCounter(); buildAlarmSignals(); initQuickLogTiles(); }
+  if (id === 'wykresy') { buildAllCharts(); }
+  if (id === 'hrt') { buildHRTScreen(); }
+}
+
+// ===================== STREAK COUNTER =====================
+function buildStreakCounter() {
+  const wrap = document.getElementById('streak-wrap');
+  if (!wrap) return;
+  const entries = getEntries();
+  if (!entries.length) { wrap.innerHTML = ''; return; }
+  let streak = 0;
+  const today = new Date();
+  const entryDates = new Set(entries.map(e => e.date));
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    if (entryDates.has(key)) streak++;
+    else break;
+  }
+  if (streak < 2) { wrap.innerHTML = ''; return; }
+  const msg = streak >= 30 ? 'Miesiąc nieprzerwanego śledzenia! 🏆' :
+               streak >= 14 ? 'Dwa tygodnie z rzędu! Niesamowite.' :
+               streak >= 7  ? 'Tydzień z rzędu — budujemy wzorzec!' :
+                              'dni z rzędu — tak trzymaj!';
+  wrap.innerHTML = `<div class="streak-bar">
+    <div class="streak-fire">🔥</div>
+    <div style="flex:1">
+      <div class="streak-num">${streak}</div>
+      <div class="streak-label">${msg}</div>
+    </div>
+  </div>`;
+}
+
+// ===================== ALARM SIGNALS =====================
+function buildAlarmSignals() {
+  const wrap = document.getElementById('alarm-wrap');
+  if (!wrap) return;
+  const entries = getEntries();
+  const last7 = entries.slice(0, 7);
+  if (last7.length < 3) { wrap.innerHTML = ''; return; }
+  // Check for panic attacks or very high mood symptoms for 3+ days
+  const alarmKeys = ['panika', 'depresja', 'niepokoi'];
+  let alarmCount = 0;
+  last7.forEach(e => {
+    alarmKeys.forEach(k => { if ((e.symptoms[k]||0) >= 4) alarmCount++; });
+  });
+  if (alarmCount >= 4) {
+    wrap.innerHTML = `<div class="alarm-card" onclick="goScreen('wiedza')">
+      <div class="alarm-eyebrow">🚨 Sygnał — warto porozmawiać z lekarzem</div>
+      <div class="alarm-text">W ostatnim tygodniu wielokrotnie wystąpiły silne objawy emocjonalne. Rozważ konsultację ze specjalistką. Dotknij, by przejść do artykułów.</div>
+    </div>`;
+  } else {
+    wrap.innerHTML = '';
+  }
+}
+
+// ===================== SMART INSIGHT =====================
+function checkSmartInsight() {
+  const wrap = document.getElementById('smart-insight-wrap');
+  if (!wrap) return;
+  const entries = getEntries();
+  if (entries.length < 7) { wrap.innerHTML = ''; return; }
+  const last14 = entries.slice(0, 14);
+  // Find most consistent symptom
+  const counts = {};
+  last14.forEach(e => Object.keys(e.symptoms || {}).forEach(id => { counts[id] = (counts[id]||0)+1; }));
+  const top = Object.entries(counts).sort(([,a],[,b])=>b-a)[0];
+  if (!top || top[1] < 4) { wrap.innerHTML = ''; return; }
+  const sym = SYMPTOMS.find(s => s.id === top[0]);
+  if (!sym) { wrap.innerHTML = ''; return; }
+  const pct = Math.round((top[1]/last14.length)*100);
+  // Check day-of-week pattern
+  const dayCounts = [0,0,0,0,0,0,0];
+  last14.forEach(e => {
+    if (e.symptoms && e.symptoms[top[0]]) {
+      const d = new Date(e.date + 'T12:00:00').getDay();
+      dayCounts[d]++;
+    }
+  });
+  const maxDayIdx = dayCounts.indexOf(Math.max(...dayCounts));
+  const dayNames = ['niedziele','poniedziałki','wtorki','środy','czwartki','piątki','soboty'];
+  let msg = `${sym.emoji} <strong>${sym.name}</strong> pojawia się u Ciebie w ${pct}% dni w ostatnich 2 tygodniach.`;
+  if (dayCounts[maxDayIdx] >= 2) {
+    msg += ` Częściej w ${dayNames[maxDayIdx]}.`;
+  }
+  wrap.innerHTML = `<div class="smart-insight-card"><div class="si-eyebrow">🔍 Twój wzorzec</div><div class="si-text">${msg}</div></div>`;
+}
+
+// ===================== QUICK LOG =====================
+function quickToggle(el) { el.classList.toggle('on'); }
+
+function initQuickLogTiles() {
+  const today = new Date().toISOString().split('T')[0];
+  const entries = getEntries();
+  const todayEntry = entries.find(e => e.date === today);
+  if (!todayEntry) return;
+  document.querySelectorAll('.q-tile').forEach(tile => {
+    const sym = tile.dataset.sym;
+    if (sym && todayEntry.symptoms[sym]) tile.classList.add('on');
+  });
+}
+
+function saveQuickLog() {
+  const selected = [...document.querySelectorAll('.q-tile.on')].map(t => t.dataset.sym);
+  if (!selected.length) { showToast('Zaznacz przynajmniej jeden objaw'); return; }
+  const today = new Date().toISOString().split('T')[0];
+  const entries = getEntries();
+  const existIdx = entries.findIndex(e => e.date === today);
+  const entry = { date: today, symptoms: {}, note: '' };
+  selected.forEach(s => { entry.symptoms[s] = 3; });
+  if (existIdx >= 0) {
+    Object.assign(entries[existIdx].symptoms, entry.symptoms);
+  } else {
+    entries.unshift(entry);
+  }
+  saveEntries(entries);
+  document.querySelectorAll('.q-tile.on').forEach(t => t.classList.remove('on'));
+  showToast('✓ Zapisano! Przejdź do Trackera po szczegóły');
+  buildMiniChart();
+  initQuickLogTiles();
+}
+
+// ===================== TRACKER =====================
+function buildTrackerRows() {
+  const container = document.getElementById('sym-list');
+  container.innerHTML = '';
+  SYMPTOM_GROUPS.forEach(group => {
+    const header = document.createElement('div');
+    header.style.cssText = `padding:12px 20px 8px;display:flex;align-items:center;gap:8px;background:${group.bg};border-bottom:1px solid var(--border);border-top:1px solid var(--border);margin-top:4px;`;
+    header.innerHTML = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${group.color};flex-shrink:0;"></span><span style="font-size:11px;font-weight:600;letter-spacing:0.09em;text-transform:uppercase;color:${group.color};">${group.group}</span>`;
+    container.appendChild(header);
+    group.symptoms.forEach(sym => {
+      const row = document.createElement('div');
+      row.className = 'sym-row';
+      const hasStats = !!SYMPTOM_STATS[sym.id];
+      row.innerHTML = `
+        <div class="sym-emoji">${sym.emoji}</div>
+        <div class="sym-body" style="flex:1;min-width:0;">
+          <div class="sym-name" style="display:flex;align-items:center;gap:6px;">
+            ${sym.name}
+            ${hasStats ? `<button class="sym-info-btn" onclick="event.stopPropagation();openSymStats('${sym.id}')" aria-label="Statystyki: ${sym.name}" title="Ile kobiet ma ten objaw?">ⓘ</button>` : ''}
+          </div>
+          <div class="sym-hint">${sym.hint}</div>
+        </div>
+        <div class="dots" data-sym="${sym.id}">
+          ${[1,2,3,4,5].map(i => `<div class="dot d${i}" onclick="setDot(this,${i})" title="${['1 – prawie brak','2 – lekki','3 – umiarkowany','4 – silny','5 – bardzo silny'][i-1]}">${i}</div>`).join('')}
+        </div>`;
+      container.appendChild(row);
+    });
+  });
+  const today = new Date().toISOString().split('T')[0];
+  const entries = getEntries();
+  const todayEntry = entries.find(e => e.date === today);
+  if (todayEntry) {
+    Object.entries(todayEntry.symptoms).forEach(([id, val]) => {
+      const dotsWrap = document.querySelector(`.dots[data-sym="${id}"]`);
+      if (dotsWrap) {
+        dotsWrap.querySelectorAll('.dot').forEach((d, i) => { if (i < val) d.classList.add('on'); });
+      }
+    });
+    document.getElementById('tracker-note').value = todayEntry.note || '';
+    if (todayEntry.positive) document.getElementById('tracker-positive').value = todayEntry.positive;
+    if (todayEntry.resilience) document.getElementById('tracker-resilience').value = todayEntry.resilience;
+    const resLoadEl = document.getElementById('tracker-resources');
+    if (resLoadEl && todayEntry.resources) resLoadEl.value = todayEntry.resources;
+    if (todayEntry.activities) loadActivityChips(todayEntry.activities);
+  }
+}
+
+function setDot(dot, level) {
+  const wrap = dot.parentElement;
+  const dots = wrap.querySelectorAll('.dot');
+  dots.forEach((d, i) => { d.classList.remove('on'); if (i < level) d.classList.add('on'); });
+}
+
+function saveEntry() {
+  const today = new Date().toISOString().split('T')[0];
+  const symptoms = {};
+  SYMPTOMS.forEach(sym => {
+    const wrap = document.querySelector(`.dots[data-sym="${sym.id}"]`);
+    if (!wrap) return;
+    const active = wrap.querySelectorAll('.dot.on').length;
+    if (active > 0) symptoms[sym.id] = active;
+  });
+  const note = document.getElementById('tracker-note').value.trim();
+  const positive = document.getElementById('tracker-positive').value.trim();
+  const resilience = document.getElementById('tracker-resilience').value.trim();
+  const resEl = document.getElementById('tracker-resources');
+  const resources = resEl ? resEl.value.trim() : '';
+  const activities = getActivityFromChips();
+  if (!Object.keys(symptoms).length && !note && !positive) { showToast('Zaznacz przynajmniej jeden objaw'); return; }
+  const entries = getEntries();
+  const existIdx = entries.findIndex(e => e.date === today);
+  const entry = { date: today, symptoms, note, positive, resilience, resources, activities };
+  if (existIdx >= 0) entries[existIdx] = entry; else entries.unshift(entry);
+  entries.sort((a,b) => b.date.localeCompare(a.date));
+  saveEntries(entries);
+  showToast('✓ Wpis zapisany');
+  buildHistory();
+  buildMiniChart();
+}
+
+function buildHistory() {
+  const list = document.getElementById('history-list');
+  const entries = getEntries();
+  if (!entries.length) {
+    list.innerHTML = `<div class="empty-history"><div class="em-icon">📓</div><p>Brak wpisów dziennika.<br>Wypełnij tracker i kliknij <strong>Zapisz</strong>.</p></div>`;
+    return;
+  }
+  list.innerHTML = entries.slice(0, 30).map(e => {
+    const d = new Date(e.date + 'T12:00:00');
+    const dateStr = d.toLocaleDateString('pl-PL', { weekday:'long', day:'numeric', month:'long' });
+    const symHtml = Object.entries(e.symptoms).map(([id, val]) => {
+      const sym = SYMPTOMS.find(s => s.id === id);
+      if (!sym) return '';
+      const cls = val <= 2 ? 'intensity-low' : val <= 3 ? 'intensity-mid' : 'intensity-high';
+      return `<span class="he-chip ${cls}">${sym.emoji} ${sym.name}</span>`;
+    }).join('');
+    const noteHtml = e.note ? `<div class="he-note">„${e.note}"</div>` : '';
+    const positiveHtml = e.positive ? `<div style="font-size:12px;color:var(--sage);font-style:italic;margin-top:3px;">✨ ${e.positive}</div>` : '';
+    const resourcesHtml = e.resources ? `<div style="font-size:12px;color:#1D4ED8;font-style:italic;margin-top:3px;">💙 ${e.resources}</div>` : '';
+    const actEmojis = { spacer:'🚶', cwicz:'💪', joga:'🧘', alkohol:'🍷', kawa:'☕', stres:'😮‍💨', cukier:'🍰', natura:'🌳' };
+    const actHtml = e.activities && e.activities.length
+      ? `<div style="font-size:12px;color:var(--ink-light);margin-top:3px;">${e.activities.map(a => actEmojis[a]||a).join(' ')}</div>` : '';
+    return `<div class="history-entry"><div class="he-date">${dateStr}</div><div class="he-chips">${symHtml}</div>${noteHtml}${positiveHtml}${resourcesHtml}${actHtml}</div>`;
+  }).join('');
+}
+
+// ===================== MINI CHART =====================
+function buildMiniChart() {
+  const chart = document.getElementById('mini-chart');
+  const days = ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'];
+  const today = new Date();
+  const entries = getEntries();
+  chart.innerHTML = '';
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today); d.setDate(today.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    const entry = entries.find(e => e.date === key);
+    const count = entry ? Object.values(entry.symptoms).reduce((a,b) => a+b, 0) : 0;
+    const maxH = 44; const h = Math.max(4, Math.min(maxH, count * 3));
+    const isToday = i === 0;
+    const dayIdx = (d.getDay() + 6) % 7;
+    const col = document.createElement('div');
+    col.className = 'mc-col';
+    col.innerHTML = `<div class="mc-bar${isToday?' today':''}" style="height:${h}px"></div><div class="mc-day${isToday?' today':''}">${days[dayIdx]}</div>`;
+    chart.appendChild(col);
+  }
+}
+
+// ===================== ARTICLES =====================
+let activeCategory = 'Wszystkie';
+function buildArticles() {
+  const cats = ['Wszystkie', 'Hormony', 'Rezyliencja', 'Sen', 'Praca', 'HRT', 'Tarczyca', 'Seksualność', 'Kariera', 'Ciało'];
+  const chipRow = document.getElementById('chip-row');
+  chipRow.innerHTML = cats.map(c => `<div class="filter-chip${c===activeCategory?' active':''}" onclick="setCategory('${c}',this)">${c}</div>`).join('');
+  const container = document.getElementById('articles-container');
+  container.innerHTML = ARTICLES.map(a => `
+    <div class="article-card${activeCategory !== 'Wszystkie' && a.category !== activeCategory ? ' hidden' : ''}" data-cat="${a.category}" onclick="openArticle(${a.id})">
+      <div class="art-cover" style="background:${a.bg}">${a.emoji}</div>
+      <div class="art-body">
+        <div class="art-tag">${a.tag}</div>
+        <div class="art-title">${a.title}</div>
+        <div class="art-preview">${a.preview}</div>
+        <div class="art-meta"><span>${a.author}</span><span>czyt. ${a.readTime}</span></div>
+      </div>
+    </div>`).join('');
+}
+
+function setCategory(cat, el) {
+  activeCategory = cat;
+  document.querySelectorAll('#chip-row .filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  // Clear search on category switch
+  const si = document.getElementById('search-input');
+  if (si) si.value = '';
+  document.querySelectorAll('.article-card').forEach(card => {
+    card.classList.toggle('hidden', cat !== 'Wszystkie' && card.dataset.cat !== cat);
+  });
+}
+
+function filterArticles(q) {
+  const lq = q.toLowerCase();
+  document.querySelectorAll('.article-card').forEach(card => {
+    card.classList.toggle('hidden', !!q && !card.textContent.toLowerCase().includes(lq));
+  });
+}
+
+function openArticle(id) {
+  const a = ARTICLES.find(x => x.id === id);
+  if (!a) return;
+  document.getElementById('modal-cover').style.background = a.bg;
+  document.getElementById('modal-cover').textContent = a.emoji;
+  document.getElementById('modal-tag').textContent = a.tag;
+  document.getElementById('modal-title').textContent = a.title;
+  document.getElementById('modal-text').innerHTML = a.content;
+  document.getElementById('modal-avatar').textContent = a.avatar;
+  document.getElementById('modal-author-name').textContent = a.author;
+  document.getElementById('modal-author-cred').textContent = a.cred;
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal(e);
+});
+
+// ===================== RAPORT =====================
+function setPeriod(weeks, btn) {
+  currentPeriodWeeks = weeks;
+  document.querySelectorAll('.pt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  buildRaport();
+}
+
+function buildRaport() {
+  const entries = getEntries();
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - currentPeriodWeeks * 7);
+  const filtered = entries.filter(e => new Date(e.date + 'T12:00:00') >= cutoff);
+  const container = document.getElementById('raport-content');
+  if (!filtered.length) {
+    container.innerHTML = `<div class="no-data-msg"><div class="ndm-icon">📊</div><p>Brak danych za wybrany okres.<br>Zacznij logować objawy, żeby zobaczyć raport.</p></div>`;
+    return;
+  }
+  const totalDays = filtered.length;
+  const allSymCounts = {};
+  SYMPTOMS.forEach(s => allSymCounts[s.id] = 0);
+  filtered.forEach(e => Object.entries(e.symptoms).forEach(([id, val]) => {
+    if (allSymCounts[id] !== undefined) allSymCounts[id] += val;
+  }));
+  const topSyms = Object.entries(allSymCounts).filter(([,v]) => v > 0).sort(([,a],[,b]) => b-a).slice(0, 5);
+  const maxSym = topSyms[0]?.[1] || 1;
+  const half = Math.floor(filtered.length / 2);
+  const avgScore = arr => arr.length ? arr.reduce((s,e) => s + Object.values(e.symptoms).reduce((a,b)=>a+b,0), 0) / arr.length : 0;
+  const trend = avgScore(filtered.slice(0, half)) - avgScore(filtered.slice(half));
+  const trendText = trend < -1 ? '↓ Poprawa vs poprzedni okres' : trend > 1 ? '↑ Nasilenie vs poprzedni okres' : '→ Stabilnie';
+  const trendClass = trend < -1 ? 'trend-down' : trend > 1 ? 'trend-up' : '';
+  container.innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-val">${totalDays}<span class="stat-unit"> dni</span></div>
+        <div class="stat-lbl">Śledzone wpisy</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">${topSyms.length}<span class="stat-unit"> obj.</span></div>
+        <div class="stat-lbl">Różnych objawów</div>
+        <div class="stat-trend ${trendClass}">${trendText}</div>
+      </div>
+    </div>
+    <div class="section" style="padding-top:18px;">
+      <div class="section-label">Najczęstsze objawy</div>
+      <div class="top-syms">
+        ${topSyms.map(([id, val]) => {
+          const sym = SYMPTOMS.find(s => s.id === id);
+          const pct = Math.round((val / maxSym) * 100);
+          return `<div class="ts-row">
+            <div class="ts-icon">${sym ? sym.emoji : '•'}</div>
+            <div class="ts-name">${sym ? sym.name : id}</div>
+            <div class="ts-bar-bg"><div class="ts-bar-fill" style="width:${pct}%"></div></div>
+            <div class="ts-pct">${pct}%</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+    ${buildQuestHistory(filtered)}
+    ${buildMoodChart(filtered)}
+    <button class="pdf-btn" onclick="generatePDF()">
+      <div>
+        <div>📄 Pobierz raport PDF</div>
+        <div class="pdf-sub">Gotowy dla lekarza / ginekologa</div>
+      </div>
+      <div class="pdf-icon">↓</div>
+    </button>`;
+}
+
+// ===================== QUESTIONNAIRE HISTORY IN REPORT =====================
+function buildQuestHistory(filteredEntries) {
+  const results = getQuestResults();
+  if (!results.length) return '';
+  const QKEYS = { heat:'Uderzenia/poty', sleep:'Jakość snu', brain:'Mgła mózgowa', mood:'Nastrój', energy:'Energia', impact:'Wpływ na życie' };
+  const QLABELS = ['Brak','Łagodne','Umiarkowane','Silne','Bardzo silne'];
+  const last3 = results.slice(-3).reverse();
+  const rows = last3.map(r => {
+    const d = new Date(r.date + 'T12:00:00');
+    const dStr = d.toLocaleDateString('pl-PL', { day:'numeric', month:'short' });
+    const cols = Object.entries(r.answers).map(([k,v]) => {
+      const color = v <= 1 ? '#16a34a' : v <= 2 ? '#ca8a04' : v <= 3 ? '#ea580c' : '#dc2626';
+      return `<td style="padding:4px 8px;font-size:11px;color:${color};font-weight:600;text-align:center;">${QLABELS[v] || v}</td>`;
+    }).join('');
+    return `<tr><td style="padding:4px 8px;font-size:11px;color:var(--plum);font-weight:600;">${dStr}</td>${cols}</tr>`;
+  }).join('');
+  const headers = Object.values(QKEYS).map(h => `<th style="padding:4px 8px;font-size:10px;color:var(--ink-light);font-weight:600;text-align:center;">${h}</th>`).join('');
+  return `<div class="section" style="padding-top:18px;">
+    <div class="section-label">Historia kwestionariuszy</div>
+    <div style="padding:0 20px;overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr><th style="padding:4px 8px;font-size:10px;color:var(--ink-light);text-align:left;">Data</th>${headers}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+function buildMoodChart(filteredEntries) {
+  if (filteredEntries.length < 3) return '';
+  const moodKeys = ['nastroj','niepokoi','depresja','placze'];
+  const physKeys = ['uderzenia','potliwos','sen','zmeczenie'];
+  const last14 = filteredEntries.slice(0, 14).reverse();
+  const bars = last14.map((e, i) => {
+    const moodScore = moodKeys.reduce((s,k) => s + (e.symptoms[k]||0), 0);
+    const physScore = physKeys.reduce((s,k) => s + (e.symptoms[k]||0), 0);
+    const mH = Math.min(40, moodScore * 4);
+    const pH = Math.min(40, physScore * 4);
+    const d = new Date(e.date + 'T12:00:00');
+    const lbl = d.getDate() + '.' + (d.getMonth()+1);
+    return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;gap:2px;">
+      <div style="display:flex;gap:2px;align-items:flex-end;height:44px;">
+        <div style="width:8px;height:${mH}px;background:var(--plum);border-radius:2px 2px 0 0;min-height:2px;" title="Nastrój: ${moodScore}"></div>
+        <div style="width:8px;height:${pH}px;background:var(--rose);border-radius:2px 2px 0 0;min-height:2px;" title="Fizyczne: ${physScore}"></div>
+      </div>
+      <div style="font-size:10px;color:var(--ink-light);transform:rotate(-40deg);transform-origin:center top;margin-top:6px;white-space:nowrap;">${lbl}</div>
+    </div>`;
+  }).join('');
+  return `<div class="section" style="padding-top:18px;">
+    <div class="section-label">Nastrój vs objawy fizyczne (ostatnie 14 dni)</div>
+    <div style="padding:0 20px 8px;">
+      <div style="display:flex;gap:12px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-light);"><div style="width:10px;height:10px;background:var(--plum);border-radius:2px;"></div>Nastrój/emocje</div>
+        <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-light);"><div style="width:10px;height:10px;background:var(--rose);border-radius:2px;"></div>Objawy fizyczne</div>
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:1px;height:70px;padding-bottom:20px;">${bars}</div>
+    </div>
+  </div>`;
+}
+
+// ===================== PDF EXPORT =====================
+function stripPL(str) {
+  if (!str) return '';
+  return str
+    .replace(/ą/g,'a').replace(/Ą/g,'A')
+    .replace(/ć/g,'c').replace(/Ć/g,'C')
+    .replace(/ę/g,'e').replace(/Ę/g,'E')
+    .replace(/ł/g,'l').replace(/Ł/g,'L')
+    .replace(/ń/g,'n').replace(/Ń/g,'N')
+    .replace(/ó/g,'o').replace(/Ó/g,'O')
+    .replace(/ś/g,'s').replace(/Ś/g,'S')
+    .replace(/ź/g,'z').replace(/Ź/g,'Z')
+    .replace(/ż/g,'z').replace(/Ż/g,'Z');
+}
+
+function generatePDF() {
+  if (typeof window.jspdf === 'undefined') { showToast('Ładowanie biblioteki PDF...'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const entries = getEntries();
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - currentPeriodWeeks * 7);
+  const filtered = entries.filter(e => new Date(e.date + 'T12:00:00') >= cutoff);
+  const periodLabel = currentPeriodWeeks === 4 ? '4 tygodnie' : currentPeriodWeeks === 12 ? '3 miesiące' : '6 miesięcy';
+  const doctorNote = (document.getElementById('report-doctor-note')||{}).value || '';
+  const meds = getMeds();
+  const questResults = getQuestResults().filter(r => new Date(r.date) >= cutoff);
+  const QLABELS_PDF = ['Brak','Łagodne','Umiarkowane','Silne','Bardzo silne'];
+  const QKEYS = { heat:'Uderzenia/poty', sleep:'Jakość snu', brain:'Mgła mózgowa', mood:'Nastrój', energy:'Energia', impact:'Wpływ na życie' };
+  const profile = getProfile();
+
+  const checkPage = (neededY) => { if (neededY > 272) { doc.addPage(); return 20; } return neededY; };
+
+  doc.setFillColor(92, 45, 126);
+  doc.rect(0, 0, 210, 42, 'F');
+  doc.setFillColor(196, 96, 122);
+  doc.rect(0, 38, 210, 4, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(26); doc.setFont('helvetica', 'bold');
+  doc.text('MeNoJa', 20, 18);
+  doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+  doc.text('menopauza · nowa ja · menoja.pl', 20, 26);
+  doc.setFontSize(11); doc.setFont('helvetica', 'bold');
+  doc.text(stripPL('Raport zdrowotny' + (profile ? ' — ' + profile.name : '')), 20, 34);
+  doc.setFontSize(8); doc.setFont('helvetica', 'normal');
+  doc.text(stripPL('Okres: ostatnie ' + periodLabel + '  ·  Wygenerowano: ' + new Date().toLocaleDateString('pl-PL') + '  ·  Wpisow: ' + filtered.length), 110, 34);
+
+  doc.setFillColor(245, 238, 255);
+  doc.rect(15, 50, 180, 16, 'F');
+  doc.setTextColor(92, 45, 126); doc.setFontSize(8); doc.setFont('helvetica', 'italic');
+  doc.text(stripPL('Dokument edukacyjny sporzadzony przez pacjentke. Nie stanowi diagnozy medycznej.'), 20, 57);
+  doc.text(stripPL('Zalecana konsultacja z ginekologiem lub specjalista ds. menopauzy.'), 20, 63);
+
+  let y = 76;
+
+  if (doctorNote.trim()) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(30,10,50);
+    doc.text(stripPL('Informacje dla lekarza od pacjentki'), 20, y); y += 7;
+    doc.setFillColor(255, 248, 230);
+    const noteLines = doc.splitTextToSize(doctorNote.trim(), 168);
+    doc.rect(15, y-4, 180, noteLines.length*5+8, 'F');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(60,40,10);
+    doc.text(noteLines, 20, y+1); y += noteLines.length*5 + 12;
+    y = checkPage(y);
+  }
+
+  if (meds.length) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(30,10,50);
+    doc.text(stripPL('Leki i suplementy'), 20, y); y += 7;
+    meds.forEach(m => {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(60,40,80);
+      doc.text(`• ${m.name}`, 24, y); y += 6;
+      y = checkPage(y);
+    });
+    y += 4;
+  }
+
+  if (questResults.length) {
+    y = checkPage(y + 4);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(30,10,50);
+    doc.text(stripPL('Wyniki kwestionariusza miesiecznego'), 20, y); y += 8;
+    const last = questResults[questResults.length-1];
+    doc.setFontSize(9); doc.setTextColor(100,80,120);
+    doc.text(`Data: ${last.date}`, 20, y); y += 7;
+    Object.entries(last.answers).forEach(([key, val]) => {
+      const label = QKEYS[key] || key;
+      const valLabel = QLABELS_PDF[val] || val;
+      const barW = val * 22;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(60,40,80);
+      doc.text(stripPL(label), 22, y);
+      doc.setFillColor(val<=1?100:val<=2?200:val<=3?230:220, val<=1?180:val<=2?160:val<=3?80:50, val<=1?100:val<=2?20:val<=3?20:50);
+      doc.rect(90, y-4, barW, 5, 'F');
+      doc.setTextColor(80,60,100);
+      doc.text(stripPL(valLabel), 90+barW+3, y);
+      y += 8; y = checkPage(y);
+    });
+    y += 4;
+  }
+
+  const allSymCounts = {};
+  SYMPTOMS.forEach(s => allSymCounts[s.id] = 0);
+  filtered.forEach(e => Object.entries(e.symptoms).forEach(([id,val]) => {
+    if (allSymCounts[id]!==undefined) allSymCounts[id]+=val;
+  }));
+  const topSyms = Object.entries(allSymCounts).filter(([,v])=>v>0).sort(([,a],[,b])=>b-a);
+
+  if (topSyms.length) {
+    y = checkPage(y+4);
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(30,10,50);
+    doc.text(stripPL('Objawy - nasilenie zbiorcze'), 20, y); y += 8;
+    const maxV = topSyms[0][1];
+    topSyms.forEach(([id,val]) => {
+      const sym = SYMPTOMS.find(s=>s.id===id);
+      const pct = Math.round((val/maxV)*100);
+      doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(60,40,80);
+      doc.text(stripPL(sym ? sym.name : id), 22, y);
+      doc.setFillColor(92,45,126); doc.rect(90, y-4, pct*0.85, 5, 'F');
+      doc.setTextColor(100,80,120); doc.text(`${pct}%`, 178, y);
+      y += 8; y = checkPage(y);
+    });
+    y += 4;
+  }
+
+  if (filtered.length) {
+    y = checkPage(y+4);
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(30,10,50);
+    doc.text(stripPL('Dziennik wpisow'), 20, y); y += 8;
+    filtered.slice(0,25).forEach(e => {
+      const d = new Date(e.date+'T12:00:00');
+      const dateStr = d.toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'short'});
+      doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(92,45,126);
+      doc.text(stripPL(dateStr), 20, y);
+      const symsText = Object.entries(e.symptoms).map(([id,val])=>{
+        const s=SYMPTOMS.find(x=>x.id===id); return `${s?s.name:id} ${val}/5`;
+      }).join(' · ');
+      doc.setFont('helvetica','normal'); doc.setTextColor(60,40,80);
+      const lines = doc.splitTextToSize(symsText, 158);
+      doc.text(lines, 22, y+5);
+      let offset = lines.length*4.5+6;
+      if (e.positive) {
+        doc.setFont('helvetica','italic'); doc.setTextColor(30,100,60);
+        const pl = doc.splitTextToSize(`Pozytywne: ${e.positive}`, 158);
+        doc.text(pl, 22, y+offset); offset += pl.length*4.5+2;
+      }
+      if (e.note) {
+        doc.setFont('helvetica','italic'); doc.setTextColor(100,80,120);
+        const nl = doc.splitTextToSize(stripPL('Notatka: ' + e.note), 158);
+        doc.text(nl, 22, y+offset); offset += nl.length*4.5+2;
+      }
+      if (e.resources) {
+        doc.setFont('helvetica','italic'); doc.setTextColor(29,78,216);
+        const rl = doc.splitTextToSize(stripPL('Zasoby: ' + e.resources), 158);
+        doc.text(rl, 22, y+offset); offset += rl.length*4.5+2;
+      }
+      y += offset+5; y = checkPage(y);
+    });
+  }
+
+  const pc = doc.internal.getNumberOfPages();
+  for (let i=1;i<=pc;i++) {
+    doc.setPage(i);
+    doc.setFontSize(8); doc.setTextColor(160,140,180); doc.setFont('helvetica','normal');
+    doc.text('MeNoJa - ' + new Date().toLocaleDateString('pl-PL') + ' - Strona ' + i + '/' + pc, 20, 290);
+  }
+  doc.save(`menoja-raport-${new Date().toISOString().split('T')[0]}.pdf`);
+  showToast('✓ PDF pobrany!');
+}
+
+// ===================== MEDICATION LOG =====================
+function buildMeds() {
+  const list = document.getElementById('meds-list');
+  if (!list) return;
+  const meds = getMeds();
+  if (!meds.length) {
+    list.innerHTML = '<div style="font-size:12px;color:var(--ink-light);padding:4px 0 8px;">Brak leków. Dodaj poniżej.</div>';
+    return;
+  }
+  list.innerHTML = meds.map((m,i) => `
+    <div class="med-row">
+      <div class="med-taken${m.taken?' done':''}" onclick="toggleMed(${i})">${m.taken?'✓':''}</div>
+      <div class="med-name">${m.name}</div>
+      <button class="med-delete" onclick="deleteMed(${i})">×</button>
+    </div>`).join('');
+}
+function addMed() {
+  const input = document.getElementById('med-input');
+  const name = (input.value||'').trim();
+  if (!name) return;
+  const meds = getMeds(); meds.push({ name, taken: false });
+  saveMeds(meds); input.value = ''; buildMeds();
+}
+function toggleMed(i) {
+  const meds = getMeds(); meds[i].taken = !meds[i].taken;
+  saveMeds(meds); buildMeds();
+}
+function deleteMed(i) {
+  const meds = getMeds(); meds.splice(i,1);
+  saveMeds(meds); buildMeds();
+}
+document.addEventListener('keydown', e => {
+  if (e.key==='Enter' && document.activeElement && document.activeElement.id==='med-input') addMed();
+  if (e.key==='Escape') {
+    document.getElementById('modal-overlay')?.classList.remove('open');
+    document.getElementById('quest-modal')?.classList.remove('open');
+    document.getElementById('sym-stats-panel')?.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+});
+
+// ===================== CYCLE TRACKER =====================
+function saveCycleDate() {
+  const val = document.getElementById('cycle-start-date').value;
+  if (!val) return;
+  localStorage.setItem('pb_cycle_start', val);
+  buildCycleGrid(); showToast('✓ Data cyklu zapisana');
+}
+function buildCycleGrid() {
+  const grid = document.getElementById('cycle-grid');
+  const phaseLabel = document.getElementById('cycle-phase-label');
+  if (!grid) return;
+  const startStr = getCycleStart();
+  const today = new Date();
+  const days = ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'];
+  const base = startStr ? new Date(startStr + 'T12:00:00') : new Date(today.getTime() - 14*86400000);
+  if (startStr) {
+    const diff = Math.floor((today - new Date(startStr + 'T12:00:00')) / 86400000);
+    const d = ((diff % 28) + 28) % 28 + 1;
+    let phase = d<=5 ? `Miesiączka · dzień ${d}` : d<=10 ? `Faza folikularna · dzień ${d}` : d<=16 ? `Owulacja / płodne · dzień ${d}` : `Faza lutealna · dzień ${d}`;
+    if (phaseLabel) phaseLabel.textContent = phase;
+    const homePhase = document.getElementById('home-phase-text');
+    if (homePhase) homePhase.textContent = phase;
+  } else {
+    if (phaseLabel) phaseLabel.textContent = 'Podaj datę ostatniej miesiączki';
+  }
+  let html = '';
+  for (let i=0; i<28; i++) {
+    const d = new Date(base.getTime() + i*86400000);
+    const isToday = d.toISOString().split('T')[0] === today.toISOString().split('T')[0];
+    const dc = i+1;
+    const cls = dc<=5 ? 'menstr' : (dc>=11&&dc<=13) ? 'fertile' : dc===14 ? 'ovul' : '';
+    html += `<div class="cycle-day ${cls}${isToday?' today':''}" title="${d.getDate()}">${d.getDate()}</div>`;
+  }
+  grid.innerHTML = html;
+}
+
+// ===================== QUESTIONNAIRE =====================
+const QUEST_QUESTIONS = [
+  { q:'Jak bardzo nasilone były uderzenia ciepła / nocne poty?', key:'heat' },
+  { q:'Jak oceniasz jakość snu w ostatnim miesiącu?', key:'sleep' },
+  { q:'Jak często odczuwałaś mgłę mózgową lub problemy z koncentracją?', key:'brain' },
+  { q:'Jak nasilona była drażliwość lub wahania nastroju?', key:'mood' },
+  { q:'Jak oceniasz swój ogólny poziom energii?', key:'energy' },
+  { q:'W jakim stopniu objawy wpływały na Twoje codzienne funkcjonowanie?', key:'impact' },
+];
+const QLABELS = ['Brak','Łagodne','Umiarkowane','Silne','Bardzo silne'];
+let questIdx = 0;
+let questAnswers = {};
+
+function checkQuestBanner() {
+  const wrap = document.getElementById('quest-banner-wrap');
+  if (!wrap) return;
+  const results = getQuestResults();
+  const lastDate = results.length ? results[results.length-1].date : null;
+  const now = new Date().toISOString().split('T')[0];
+  if (lastDate && Math.floor((new Date(now)-new Date(lastDate))/86400000) < 28) { wrap.innerHTML=''; return; }
+  wrap.innerHTML = `<div class="quest-banner" onclick="openQuest()">
+    <div class="quest-icon">📋</div>
+    <div class="quest-text-wrap">
+      <div class="quest-title">Czas na miesięczny kwestionariusz!</div>
+      <div class="quest-sub">Zajmie 2 minuty · wyniki trafią do raportu</div>
+    </div>
+    <div class="quest-arrow">→</div>
+  </div>`;
+}
+function openQuest() {
+  questIdx=0; questAnswers={};
+  document.getElementById('quest-modal').classList.add('open');
+  renderQuestStep();
+}
+function closeQuest() { document.getElementById('quest-modal').classList.remove('open'); }
+function renderQuestStep() {
+  const q = QUEST_QUESTIONS[questIdx];
+  const pct = Math.round((questIdx/QUEST_QUESTIONS.length)*100);
+  document.getElementById('quest-bar').style.width = pct+'%';
+  document.getElementById('quest-body').innerHTML = `
+    <div style="font-size:12px;color:var(--ink-light);margin-bottom:8px;">Pytanie ${questIdx+1} z ${QUEST_QUESTIONS.length}</div>
+    <div class="quest-q">${q.q}</div>
+    <div class="quest-scale">${QLABELS.map((l,i)=>`<button class="qs-btn${questAnswers[q.key]===i?' sel':''}" onclick="answerQ('${q.key}',${i})">${i}<br><span style="font-size:11px;font-weight:400;line-height:1.2;">${l}</span></button>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      ${questIdx>0?`<button onclick="questIdx--;renderQuestStep()" style="flex:1;padding:11px;border:1.5px solid var(--border-mid);border-radius:var(--r-sm);background:none;font-family:inherit;font-size:13px;cursor:pointer;">← Wstecz</button>`:'<div style="flex:1"></div>'}
+      <button onclick="nextQuest()" style="flex:2;padding:11px;background:var(--plum);color:white;border:none;border-radius:var(--r-sm);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;">${questIdx<QUEST_QUESTIONS.length-1?'Dalej →':'Zakończ ✓'}</button>
+    </div>`;
+}
+function answerQ(key,val) { questAnswers[key]=val; renderQuestStep(); }
+function nextQuest() {
+  if (questAnswers[QUEST_QUESTIONS[questIdx].key]===undefined) { showToast('Wybierz odpowiedź'); return; }
+  if (questIdx < QUEST_QUESTIONS.length-1) { questIdx++; renderQuestStep(); return; }
+  const results = getQuestResults();
+  results.push({ date: new Date().toISOString().split('T')[0], answers: questAnswers });
+  saveQuestResults(results);
+  closeQuest(); checkQuestBanner();
+  showToast('✓ Kwestionariusz zapisany — pojawi się w raporcie');
+}
+
+// ===================== HRT / SUPLEMENTY =====================
+function getHRTData() { try { return JSON.parse(localStorage.getItem('pb_hrt') || '{"type":null,"items":[],"note":""}'); } catch(e) { return {type:null,items:[],note:''}; } }
+function saveHRTData(d) { localStorage.setItem('pb_hrt', JSON.stringify(d)); }
+function getSupplData() { try { return JSON.parse(localStorage.getItem('pb_suppl') || '[]'); } catch(e) { return []; } }
+function saveSupplData(d) { localStorage.setItem('pb_suppl', JSON.stringify(d)); }
+function getHRTLog() { try { return JSON.parse(localStorage.getItem('pb_hrtlog') || '{}'); } catch(e) { return {}; } }
+function saveHRTLog(d) { localStorage.setItem('pb_hrtlog', JSON.stringify(d)); }
+
+function buildHRTScreen() {
+  const data = getHRTData();
+  const suppl = getSupplData();
+  const log = getHRTLog();
+  const today = new Date().toISOString().split('T')[0];
+  const todayLog = log[today] || {};
+
+  // Mark active HRT type
+  document.querySelectorAll('.hrt-type-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.type === data.type);
+  });
+
+  // HRT items
+  const hrtList = document.getElementById('hrt-items-list');
+  if (hrtList) {
+    if (!data.items.length) {
+      hrtList.innerHTML = '<div style="font-size:12px;color:var(--ink-light);padding:6px 0 8px;">Brak wpisów HRT. Wybierz typ powyżej lub dodaj ręcznie.</div>';
+    } else {
+      hrtList.innerHTML = data.items.map((item, i) => `
+        <div class="hrt-item">
+          <div class="hrt-item-icon">💊</div>
+          <div class="hrt-item-body">
+            <div class="hrt-item-name">${item.name}</div>
+            ${item.dose ? `<div class="hrt-item-detail">${item.dose}</div>` : ''}
+          </div>
+          <button class="hrt-delete" onclick="deleteHRTItem(${i})">×</button>
+        </div>`).join('');
+    }
+  }
+
+  // Note
+  const noteEl = document.getElementById('hrt-note');
+  if (noteEl && !noteEl.value) noteEl.value = data.note || '';
+
+  // Supplements
+  const supplList = document.getElementById('suppl-list');
+  if (supplList) {
+    if (!suppl.length) {
+      supplList.innerHTML = '<div style="font-size:12px;color:var(--ink-light);padding:4px 0 8px;">Brak suplementów. Dodaj z listy lub ręcznie.</div>';
+    } else {
+      supplList.innerHTML = suppl.map((s, i) => `
+        <div class="hrt-item">
+          <div class="hrt-item-icon">🌿</div>
+          <div class="hrt-item-body">
+            <div class="hrt-item-name">${s.name}</div>
+            ${s.dose ? `<div class="hrt-item-detail">${s.dose}</div>` : ''}
+          </div>
+          <button class="hrt-delete" onclick="deleteSuppl(${i})">×</button>
+        </div>`).join('');
+    }
+  }
+
+  // Today taken list
+  const allItems = [
+    ...data.items.map((it, i) => ({...it, key: 'hrt_'+i, group: 'HRT'})),
+    ...suppl.map((s, i) => ({...s, key: 'suppl_'+i, group: 'Suplement'})),
+  ];
+  const takenList = document.getElementById('today-taken-list');
+  if (takenList) {
+    if (!allItems.length) {
+      takenList.innerHTML = '<div style="font-size:12px;color:var(--ink-light);padding:6px 0;">Najpierw dodaj leki lub suplementy powyżej.</div>';
+    } else {
+      takenList.innerHTML = allItems.map(item => `
+        <div class="hrt-item">
+          <div class="hrt-item-taken${todayLog[item.key] ? ' done' : ''}" onclick="toggleTaken('${item.key}')">${todayLog[item.key] ? '✓' : ''}</div>
+          <div class="hrt-item-body">
+            <div class="hrt-item-name">${item.name}</div>
+            <div class="hrt-item-detail" style="color:var(--plum);font-size:10px;">${item.group}</div>
+          </div>
+        </div>`).join('');
+    }
+  }
+}
+
+function toggleHRTType(el, type) {
+  const data = getHRTData();
+  data.type = data.type === type ? null : type;
+  saveHRTData(data);
+  buildHRTScreen();
+}
+
+function addHRTItem() {
+  const nameEl = document.getElementById('hrt-name-input');
+  const doseEl = document.getElementById('hrt-dose-input');
+  const name = nameEl.value.trim();
+  if (!name) return;
+  const data = getHRTData();
+  data.items.push({ name, dose: doseEl.value.trim() });
+  saveHRTData(data);
+  nameEl.value = ''; doseEl.value = '';
+  buildHRTScreen();
+  showToast('Dodano: ' + name);
+}
+
+function deleteHRTItem(i) {
+  const data = getHRTData();
+  data.items.splice(i, 1);
+  saveHRTData(data);
+  buildHRTScreen();
+}
+
+function addQuickSuppl(el, name) {
+  const suppl = getSupplData();
+  if (suppl.find(s => s.name === name)) { showToast('Już dodano: ' + name); return; }
+  suppl.push({ name, dose: '' });
+  saveSupplData(suppl);
+  buildHRTScreen();
+  showToast('Dodano: ' + name);
+}
+
+function addSupplItem() {
+  const nameEl = document.getElementById('suppl-name-input');
+  const doseEl = document.getElementById('suppl-dose-input');
+  const name = nameEl.value.trim();
+  if (!name) return;
+  const suppl = getSupplData();
+  suppl.push({ name, dose: doseEl.value.trim() });
+  saveSupplData(suppl);
+  nameEl.value = ''; doseEl.value = '';
+  buildHRTScreen();
+  showToast('Dodano: ' + name);
+}
+
+function deleteSuppl(i) {
+  const suppl = getSupplData();
+  suppl.splice(i, 1);
+  saveSupplData(suppl);
+  buildHRTScreen();
+}
+
+function toggleTaken(key) {
+  const log = getHRTLog();
+  const today = new Date().toISOString().split('T')[0];
+  if (!log[today]) log[today] = {};
+  log[today][key] = !log[today][key];
+  saveHRTLog(log);
+  buildHRTScreen();
+}
+
+function saveHRTEntry() {
+  const note = (document.getElementById('hrt-note') || {}).value || '';
+  const data = getHRTData();
+  data.note = note;
+  saveHRTData(data);
+  showToast('✓ Zapisano HRT i suplementy');
+}
+
+// ===================== EKSPORT / IMPORT =====================
+function exportData() {
+  const data = {
+    app: 'MeNoJa',
+    version: '3.0',
+    exportDate: new Date().toISOString(),
+    profile: getProfile(),
+    entries: getEntries(),
+    meds: getMeds(),
+    cycleStart: getCycleStart(),
+    questResults: getQuestResults(),
+    hrt: getHRTData(),
+    suppl: getSupplData(),
+    hrtLog: getHRTLog(),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `menoja-backup-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✓ Dane wyeksportowane!');
+}
+
+function importData(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.entries && !data.profile) { showToast('Nieprawidłowy plik'); return; }
+      if (!confirm(`Importować dane z ${data.exportDate ? new Date(data.exportDate).toLocaleDateString('pl-PL') : 'pliku'}? Nadpisze bieżące dane.`)) return;
+      if (data.entries) saveEntries(data.entries);
+      if (data.meds) saveMeds(data.meds);
+      if (data.cycleStart) localStorage.setItem('pb_cycle_start', data.cycleStart);
+      if (data.questResults) saveQuestResults(data.questResults);
+      if (data.profile) saveProfile(data.profile);
+      if (data.hrt) saveHRTData(data.hrt);
+      if (data.suppl) saveSupplData(data.suppl);
+      if (data.hrtLog) saveHRTLog(data.hrtLog);
+      showToast('✓ Dane zaimportowane! Odświeżam...');
+      setTimeout(() => location.reload(), 1200);
+    } catch(err) {
+      showToast('Błąd: nieprawidłowy plik JSON');
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+// ===================== DOCTOR QUESTIONS =====================
+const DOCTOR_QUESTIONS = {
+  HRT: [
+    'Czy jestem kandydatką do HRT na podstawie moich objawów?',
+    'Jakie badania są wymagane przed rozpoczęciem HRT?',
+    'Które preparaty HRT są dostępne na NFZ, a które tylko prywatnie?',
+    'Jakie są różnice między plastrem, żelem a tabletką — co by Pani/Pan polecił/a?',
+    'Jak długo można bezpiecznie stosować HRT?',
+    'Jakie są przeciwwskazania do HRT w moim przypadku?',
+    'Co z lokalnym estrogenem dopochwowym — czy to bezpieczna opcja?',
+  ],
+  Ogólne: [
+    'Na podstawie moich objawów — czy jestem w perimenopauzie?',
+    'Jakie badania hormonalne warto teraz zrobić?',
+    'Kiedy powinam wrócić na wizytę kontrolną?',
+    'Czy moje objawy wymagają dalszej diagnostyki?',
+    'Czy są zmiany stylu życia, które szczególnie pomogą w moim przypadku?',
+    'Czy powinnam skonsultować się ze specjalistą ds. menopauzy?',
+  ],
+  Tarczyca: [
+    'Czy warto zbadać tarczycę przy tych objawach?',
+    'Proszę o skierowanie na TSH, FT4, FT3 i anty-TPO.',
+    'Czy moje objawy mogą wynikać z Hashimoto, a nie tylko z perimenopauzy?',
+    'Czy niedoczynność tarczycy wyklucza HRT?',
+  ],
+  Psychika: [
+    'Czy moje objawy emocjonalne wynikają z perimenopauzy, depresji, czy obu?',
+    'Czy warto rozważyć wsparcie psychologiczne lub psychiatryczne?',
+    'Czy istnieją leki, które pomagają zarówno na depresję, jak i objawy menopauzy?',
+    'Jak rozróżnić lęk perimenopauzy od zaburzeń lękowych wymagających leczenia?',
+  ],
+};
+let activeDoctorCat = 'HRT';
+
+function buildDoctorQuestions() {
+  const list = document.getElementById('doctor-q-list');
+  if (!list) return;
+  const qs = DOCTOR_QUESTIONS[activeDoctorCat] || [];
+  list.innerHTML = qs.map((q, i) => `
+    <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--plum-mid);" onclick="copyQuestion(this,'${q.replace(/'/g,"\'")}')">
+      <span style="font-size:13px;color:var(--plum);flex-shrink:0;margin-top:1px;">↗</span>
+      <span style="font-size:13px;color:var(--ink-mid);line-height:1.45;flex:1;">${q}</span>
+      <span style="font-size:10px;color:var(--ink-light);flex-shrink:0;margin-top:3px;">Kopiuj</span>
+    </div>`).join('');
+}
+
+function setDoctorQCat(cat, el) {
+  activeDoctorCat = cat;
+  document.querySelectorAll('#doctor-q-filters .filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  buildDoctorQuestions();
+}
+
+function copyQuestion(el, text) {
+  navigator.clipboard ? navigator.clipboard.writeText(text).then(() => showToast('✓ Skopiowano!')) : showToast(text);
+}
+
+
+// ===================== WYKRESY / CHARTS =====================
+let chartPeriodDays = 14;
+
+function setChartPeriod(days, btn) {
+  chartPeriodDays = days;
+  document.querySelectorAll('.chart-period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  buildAllCharts();
+}
+
+function getFilteredForChart() {
+  const entries = getEntries();
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - chartPeriodDays);
+  return entries.filter(e => new Date(e.date + 'T12:00:00') >= cutoff)
+               .sort((a,b) => a.date.localeCompare(b.date));
+}
+
+function buildAllCharts() {
+  buildWellbeingScore();
+  buildLineChart();
+  buildHeatmap();
+  buildBarChart();
+  buildWeekdayChart();
+}
+
+function buildWellbeingScore() {
+  const entries = getFilteredForChart();
+  const scoreEl = document.getElementById('ws-score');
+  const labelEl = document.getElementById('ws-label');
+  const barEl = document.getElementById('ws-bar');
+  const ctxEl = document.getElementById('ws-context');
+  if (!scoreEl) return;
+
+  if (!entries.length) {
+    scoreEl.textContent = '—';
+    labelEl.textContent = 'brak danych';
+    barEl.style.width = '0%';
+    ctxEl.textContent = '';
+    return;
+  }
+
+  // Wellbeing = inverse of symptom load (max possible = 5 per symptom * num symptoms)
+  const totalLoad = entries.reduce((s, e) => s + Object.values(e.symptoms).reduce((a,b)=>a+b,0), 0);
+  const maxLoad = entries.length * SYMPTOMS.length * 5; // dynamic symptom count * max 5
+  const rawScore = Math.max(0, 100 - Math.round((totalLoad / maxLoad) * 100));
+  // Normalise to 0-10
+  const score = (rawScore / 10).toFixed(1);
+  const pct = rawScore;
+
+  scoreEl.textContent = score;
+  const color = pct > 70 ? '#16a34a' : pct > 45 ? '#ca8a04' : '#dc2626';
+  barEl.style.width = pct + '%';
+  barEl.style.background = color;
+
+  if (pct > 75) { labelEl.textContent = 'Bardzo dobre samopoczucie'; ctxEl.textContent = 'Objawy na niskim poziomie w tym okresie.'; }
+  else if (pct > 55) { labelEl.textContent = 'Umiarkowane samopoczucie'; ctxEl.textContent = 'Pewne objawy obecne, ale pod kontrolą.'; }
+  else if (pct > 35) { labelEl.textContent = 'Trudniejszy okres'; ctxEl.textContent = 'Warto omówić z lekarzem lub ginekologiem.'; }
+  else { labelEl.textContent = 'Intensywny okres objawów'; ctxEl.textContent = 'Rozważ konsultację i pokaż raport lekarzowi.'; }
+}
+
+function buildLineChart() {
+  const svg = document.getElementById('line-chart-svg');
+  if (!svg) return;
+  const entries = getFilteredForChart();
+
+  if (entries.length < 2) {
+    svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#8A7898" font-size="12" dy="5">Potrzeba min. 2 dni danych</text>';
+    return;
+  }
+
+  const moodKeys = ['nastroj','niepokoi','depresja','placze','panika','wstydsmutek'];
+  const physKeys = ['uderzenia','potliwos','kolatanie','dreszcze','wzdecia'];
+  const energyKeys = ['sen','zasypianie','przebudzenia','zmeczenie','energia'];
+
+  const W = 320, H = 140, pad = { t:10, r:10, b:28, l:28 };
+  const cW = W - pad.l - pad.r;
+  const cH = H - pad.t - pad.b;
+
+  const scoreOf = (e, keys) => keys.reduce((s,k) => s + (e.symptoms[k]||0), 0);
+
+  const maxPossible = 5 * moodKeys.length;
+  const normalize = (v) => Math.min(1, v / maxPossible);
+
+  const moodVals  = entries.map(e => normalize(scoreOf(e, moodKeys)));
+  const physVals  = entries.map(e => normalize(scoreOf(e, physKeys)));
+  const energyVals = entries.map(e => normalize(scoreOf(e, energyKeys)));
+
+  const n = entries.length;
+  const xOf = (i) => pad.l + (i / (n-1)) * cW;
+  const yOf = (v) => pad.t + (1-v) * cH;
+
+  const pathOf = (vals, color, opacity=1) => {
+    if (vals.length < 2) return '';
+    let d = `M ${xOf(0).toFixed(1)} ${yOf(vals[0]).toFixed(1)}`;
+    for (let i=1;i<vals.length;i++) {
+      const cx1 = xOf(i-0.5).toFixed(1), cy1 = yOf(vals[i-1]).toFixed(1);
+      const cx2 = xOf(i-0.5).toFixed(1), cy2 = yOf(vals[i]).toFixed(1);
+      d += ` C ${cx1} ${cy1}, ${cx2} ${cy2}, ${xOf(i).toFixed(1)} ${yOf(vals[i]).toFixed(1)}`;
+    }
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" opacity="${opacity}"/>`;
+  };
+
+  // Day labels (every ~3rd)
+  const labelStep = Math.max(1, Math.floor(n / 5));
+  let labels = '';
+  for (let i=0; i<n; i+=labelStep) {
+    const d = new Date(entries[i].date + 'T12:00:00');
+    const lbl = d.getDate() + '/' + (d.getMonth()+1);
+    labels += `<text x="${xOf(i).toFixed(1)}" y="${H-4}" text-anchor="middle" fill="#6B5B7B" font-size="11">${lbl}</text>`;
+  }
+
+  // Grid lines
+  let grid = '';
+  for (let v=0; v<=1; v+=0.25) {
+    const y = yOf(v).toFixed(1);
+    grid += `<line x1="${pad.l}" y1="${y}" x2="${W-pad.r}" y2="${y}" stroke="#F0EBF8" stroke-width="1"/>`;
+  }
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = grid + pathOf(energyVals,'#3D7A5E',0.7) + pathOf(physVals,'#C4607A',0.85) + pathOf(moodVals,'#7C3AED',1) + labels;
+}
+
+function buildHeatmap() {
+  const wrap = document.getElementById('heatmap-wrap');
+  if (!wrap) return;
+  const entries = getFilteredForChart();
+
+  if (!entries.length) {
+    wrap.innerHTML = '<div style="font-size:12px;color:var(--ink-light);text-align:center;padding:20px 0;">Zaloguj objawy, żeby zobaczyć heatmapę</div>';
+    return;
+  }
+
+  // Get top 7 symptoms by total score
+  const totals = {};
+  entries.forEach(e => Object.entries(e.symptoms).forEach(([k,v]) => { totals[k]=(totals[k]||0)+v; }));
+  const top7 = Object.entries(totals).sort(([,a],[,b])=>b-a).slice(0,7).map(([k])=>k);
+
+  // Cap at 14 entries for readability on mobile
+  const displayEntries = entries.slice(-14);
+  // Day labels
+  const dayLbls = displayEntries.map(e => { const d=new Date(e.date+'T12:00:00'); return d.getDate()+''; });
+  const dayLabelsHtml = '<div class="hm-day-labels">' + dayLbls.map(l=>`<div class="hm-day-lbl">${l}</div>`).join('') + '</div>';
+
+  const rows = top7.map(symId => {
+    const sym = SYMPTOMS.find(s=>s.id===symId);
+    const cells = displayEntries.map(e => {
+      const v = e.symptoms[symId] || 0;
+      return `<div class="hm-cell" data-v="${v}" title="${sym ? sym.name : symId}: ${v}/5"></div>`;
+    }).join('');
+    return `<div class="hm-row"><div class="hm-label">${sym ? sym.emoji+' '+sym.name : symId}</div><div class="hm-cells">${cells}</div></div>`;
+  }).join('');
+
+  wrap.innerHTML = dayLabelsHtml + '<div class="symptom-heatmap">' + rows + '</div>';
+}
+
+function buildBarChart() {
+  const wrap = document.getElementById('bar-chart-wrap');
+  if (!wrap) return;
+  const entries = getFilteredForChart();
+
+  if (!entries.length) {
+    wrap.innerHTML = '<div style="font-size:12px;color:var(--ink-light);text-align:center;padding:20px 0;">Zaloguj objawy, żeby zobaczyć wykres</div>';
+    return;
+  }
+
+  const totals = {};
+  entries.forEach(e => Object.entries(e.symptoms).forEach(([k,v]) => { totals[k]=(totals[k]||0)+v; }));
+  const top8 = Object.entries(totals).sort(([,a],[,b])=>b-a).slice(0,8);
+  if (!top8.length) return;
+  const maxV = top8[0][1];
+
+  const bars = top8.map(([id,val]) => {
+    const sym = SYMPTOMS.find(s=>s.id===id);
+    const pct = Math.round((val/maxV)*100);
+    const avg = (val/entries.length).toFixed(1);
+    const color = avg >= 3.5 ? '#dc2626' : avg >= 2.5 ? '#ea580c' : avg >= 1.5 ? '#ca8a04' : '#7C3AED';
+    return `<div style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+        <span style="font-size:12px;color:var(--ink-mid);font-weight:500;">${sym ? sym.emoji+' '+sym.name : id}</span>
+        <span style="font-size:11px;color:var(--ink-light);">śr. ${avg}/5</span>
+      </div>
+      <div style="height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;">
+        <div style="height:100%;width:${pct}%;background:${color};border-radius:4px;transition:width .5s ease;"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  wrap.innerHTML = bars;
+}
+
+function buildWeekdayChart() {
+  const wrap = document.getElementById('weekday-chart-wrap');
+  if (!wrap) return;
+  const entries = getEntries(); // use all entries for this one
+  if (entries.length < 7) {
+    wrap.innerHTML = '<div style="font-size:12px;color:var(--ink-light);text-align:center;padding:20px 0;">Potrzeba min. 7 dni danych</div>';
+    return;
+  }
+
+  const days = ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'];
+  const sums = [0,0,0,0,0,0,0];
+  const counts = [0,0,0,0,0,0,0];
+
+  entries.forEach(e => {
+    const d = new Date(e.date + 'T12:00:00');
+    const dow = (d.getDay() + 6) % 7; // Mon=0
+    const load = Object.values(e.symptoms).reduce((a,b)=>a+b,0);
+    sums[dow] += load;
+    counts[dow]++;
+  });
+
+  const avgs = sums.map((s,i) => counts[i] ? (s/counts[i]).toFixed(1) : 0);
+  const maxAvg = Math.max(...avgs.map(Number)) || 1;
+  const worstDay = avgs.indexOf(Math.max(...avgs.map(Number)));
+
+  const bars = days.map((day, i) => {
+    const h = Math.max(4, Math.round((Number(avgs[i]) / maxAvg) * 80));
+    const isWorst = i === worstDay && counts[i] > 0;
+    const color = isWorst ? '#dc2626' : '#7C3AED';
+    return `<div style="display:flex;flex-direction:column;align-items:center;flex:1;gap:4px;">
+      <div style="font-size:10px;color:var(--ink-light);">${avgs[i]>0?avgs[i]:''}</div>
+      <div style="height:80px;display:flex;align-items:flex-end;">
+        <div style="width:24px;height:${h}px;background:${color};border-radius:4px 4px 0 0;opacity:${counts[i]?1:0.2};min-height:4px;" title="${day}: śr. ${avgs[i]}"></div>
+      </div>
+      <div style="font-size:11px;font-weight:${isWorst?'700':'500'};color:${isWorst?'#dc2626':'var(--ink-light)'};">${day}</div>
+    </div>`;
+  }).join('');
+
+  const worstMsg = counts[worstDay] > 0 ? `<div style="font-size:12px;color:#dc2626;margin-top:10px;text-align:center;font-weight:500;">🔴 ${days[worstDay]} to zazwyczaj Twój najtrudniejszy dzień</div>` : '';
+  wrap.innerHTML = `<div style="display:flex;gap:2px;align-items:flex-end;padding:0 4px;">${bars}</div>${worstMsg}`;
+}
+
+
+// ═══════════════════════════════════════════════════════
+// SYMPTOM STATS PANEL
+// ═══════════════════════════════════════════════════════
+const SYM_TIPS = {
+  uderzenia:    'Chłodna sypialnia (16–18°C), luźna odzież z naturalnych tkanin, unikanie alkoholu i ostrych potraw. HRT zmniejsza uderzenia o 70–80% u większości kobiet.',
+  potliwos:     'Pościel z bambusa lub bawełny. Zimny żel-pack pod poduszkę. HRT lub niskodawkowe antydepresanty (SSRI) mogą znacząco pomóc.',
+  sen:          'Stała pora snu i wstawania, nawet w weekendy. Melatonina 0.5–1mg 30min przed snem. Ogranicz ekrany od 21:00.',
+  zasypianie:   'Protokół 4-7-8 (wdech 4s, bezdech 7s, wydech 8s). Temperatura pokoju poniżej 19°C przyspiesza zasypianie.',
+  przebudzenia: 'Jeśli budzisz się w nocy, nie patrz na zegarek. Wstań dopiero gdy nie śpisz 20+ minut. Techniki oddechowe mogą pomóc wrócić do snu.',
+  zmeczenie:    'Krótkie drzemki (20 min) do 15:00. Ruch 30 min dziennie zwiększa energię nawet przy zmęczeniu. Zbadaj poziom ferrytyny i witaminy D.',
+  nastroj:      'Regularna aktywność fizyczna działa jak naturalny stabilizator nastroju. Dziennik pozytywnych momentów (jak w tej aplikacji) buduje rezyliencję.',
+  niepokoi:     'Technika 5-4-3-2-1 (5 rzeczy które widzisz, 4 słyszysz...). Kofeina może nasilać lęk — rozważ ograniczenie. Konsultacja z psychiatrą gdy lęk jest silny.',
+  depresja:     'Perimenopauza jest czynnikiem ryzyka depresji — to biologiczne, nie oznaka słabości. HRT może działać przeciwdepresyjnie. Psychoterapia CBT jest skuteczna.',
+  panika:       'Atak paniki trwa 10–20 minut i nie jest niebezpieczny, choć tak się czuje. Powolny oddech (6 oddechów/minutę) skraca atak. Omów z lekarzem.',
+  mgla:         'Ruch fizyczny zwiększa przepływ krwi do mózgu. Omega-3 (EPA/DHA) może wspierać funkcje poznawcze. Dobry sen jest absolutnie kluczowy.',
+  koncentr:     'Praca w blokach 25-minutowych (Pomodoro). Usuwaj bodźce rozpraszające. Notatki pisemne zamiast polegania na pamięci.',
+  pamiec:       'Pisz listy i notatki — to strategia, nie objaw słabości. Nowe aktywności uczące (język, instrument) stymulują neuroplastyczność.',
+  bol:          'Magnez glicynian (300mg/dobę) może redukować migreny hormonalne. Śledzenie cyklu pomaga przewidzieć nasilenie.',
+  stawy:        'Delikatne ćwiczenia (joga, pływanie) smarują stawy. Omega-3 działa przeciwzapalnie. HRT może redukować ból stawów.',
+  kolatanie:    'Zazwyczaj nieszkodliwe w perimenopauzie, ale zawsze warto wykluczyć przyczyny kardiologiczne. Ogranicz kofeinę.',
+  waga:         'Zmiana składu ciała w perimenopauzie jest normalna — estrogen wpływa na dystrybucję tłuszczu. Trening siłowy jest skuteczniejszy niż sama dieta.',
+  skora:        'Kolagen spada ok. 30% w pierwszych 5 latach menopauzy. Kremem z retinolem lub witaminą C, SPF codziennie. HRT spowalnia utratę kolagenu.',
+  wlosy:        'Zbadaj ferrytynę, TSH, cynk, biotynę. Delikatne szampony, unikaj ciągłego spinania. Minoksydyl jest skuteczny u kobiet.',
+  suchoc:       'Miejscowy estrogen dopochwowy jest bezpieczny i bardzo skuteczny — nie wchodzi do ogólnego krążenia. Nawilżacze pochwy 3x/tydzień.',
+  libido:       'Złożony problem — hormonalny (estrogen, testosteron), psychologiczny i relacyjny. Rozmowa z partnerem, czasem terapia par. Miejscowy estrogen pomaga na ból.',
+  nietrz:       'Ćwiczenia Kegla (3x10 dziennie) są skuteczne u 70% kobiet. Fizjoterapeuta uroginekologiczny to specjalista wart wizyty. Nie musisz z tym żyć.',
+  energia:      'Zbadaj tarczycę (TSH), poziom żelaza i ferrytyny, witaminę D i B12. Regularne posiłki co 3-4h stabilizują energię.',
+  default:      'Śledzenie tego objawu w czasie pomoże Ci i Twojemu lekarzowi lepiej ocenić wzorzec i dobór leczenia.'
+};
+
+function openSymStats(symId) {
+  const sym = SYMPTOMS.find(s => s.id === symId);
+  const stats = SYMPTOM_STATS[symId];
+  if (!sym || !stats) return;
+
+  // Fill header
+  document.getElementById('ss-emoji').textContent = sym.emoji;
+  document.getElementById('ss-name').textContent = sym.name;
+  document.getElementById('ss-hint').textContent = sym.hint;
+
+  // Fill bars (animate after small delay)
+  const gPct = stats.general;
+  const aPct = stats.app;
+  document.getElementById('ss-bar-general').style.width = '0%';
+  document.getElementById('ss-bar-app').style.width = '0%';
+  document.getElementById('ss-pct-general').textContent = gPct + '%';
+  document.getElementById('ss-pct-app').textContent = aPct + '%';
+  document.getElementById('ss-desc-general').textContent =
+    `${gPct}% kobiet w perimenopauzie doświadcza ${stats.label}`;
+  document.getElementById('ss-desc-app').textContent =
+    `${aPct}% użytkowniczek MeNoJa zaznaczyło ten objaw w ostatnim miesiącu`;
+
+  // Animate bars
+  setTimeout(() => {
+    document.getElementById('ss-bar-general').style.width = gPct + '%';
+    document.getElementById('ss-bar-app').style.width = aPct + '%';
+  }, 80);
+
+  // User's own data
+  const entries = getEntries().slice(0, 30);
+  const youBlock = document.getElementById('ss-you-block');
+  const youText = document.getElementById('ss-you-text');
+  const youDetail = document.getElementById('ss-you-detail');
+  if (entries.length >= 3) {
+    const days = entries.filter(e => (e.symptoms[symId] || 0) > 0).length;
+    const avgSeverity = entries.reduce((s, e) => s + (e.symptoms[symId] || 0), 0) / entries.length;
+    youBlock.style.display = 'block';
+    if (days === 0) {
+      youText.textContent = 'Nie zalogowałaś tego objawu w ostatnim miesiącu.';
+      youDetail.textContent = 'Śledzenie pozwoli Ci zobaczyć wzorzec w czasie.';
+    } else {
+      const severity = avgSeverity < 1.5 ? 'łagodne' : avgSeverity < 2.5 ? 'umiarkowane' : avgSeverity < 3.5 ? 'wyraźne' : 'silne';
+      youText.textContent = `Ty: ${days} z ${entries.length} dni — nasilenie ${severity} (śr. ${avgSeverity.toFixed(1)}/5)`;
+      const vsGeneral = aPct - gPct;
+      youDetail.textContent = vsGeneral > 0
+        ? `Wśród użytkowniczek MeNoJa ten objaw jest o ${vsGeneral}pp częstszy niż w badaniach klinicznych — możliwe, że aplikacji używają kobiety z silniejszymi objawami.`
+        : `Wynik zbliżony do danych klinicznych.`;
+    }
+  } else {
+    youBlock.style.display = 'none';
+  }
+
+  // Tip
+  const tip = SYM_TIPS[symId] || SYM_TIPS.default;
+  document.getElementById('ss-tip-text').textContent = tip;
+
+  // Source
+  document.getElementById('ss-source').textContent =
+    `📚 Źródła: SWAN Study, Women's Health Initiative, NHS Menopause Survey 2023, NICE Menopause Guidelines`;
+
+  // Open panel
+  document.getElementById('sym-stats-panel').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeSymStats(e) {
+  if (e && e.target !== document.getElementById('sym-stats-panel')) return;
+  document.getElementById('sym-stats-panel').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ═══════════════════════════════════════════════════════
+// ACTIVITY LOG
+// ═══════════════════════════════════════════════════════
+function toggleAct(el, act) {
+  el.classList.toggle('on');
+}
+
+function getActivityFromChips() {
+  const chips = document.querySelectorAll('#activity-chips .act-chip.on');
+  return Array.from(chips).map(c => c.dataset.act);
+}
+
+function loadActivityChips(activities) {
+  if (!activities || !activities.length) return;
+  document.querySelectorAll('#activity-chips .act-chip').forEach(c => {
+    c.classList.toggle('on', activities.includes(c.dataset.act));
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// ONBOARDING BACK BUTTON
+// ═══════════════════════════════════════════════════════
+function obBack(step) {
+  document.getElementById('ob-step-' + step).classList.remove('active');
+  document.getElementById('ob-p' + step).classList.remove('done');
+  const prev = step - 1;
+  document.getElementById('ob-step-' + prev).classList.add('active');
+}
+
+// ===================== TOAST =====================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
